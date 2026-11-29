@@ -146,3 +146,53 @@ export function prepararDemostracion() {
   localStorage.setItem('tablon_reportes_v3', JSON.stringify(reportes));
   localStorage.setItem('tablon_demo_completa_v1', '1');
 }
+
+// Ofertas pendientes de prueba para "Aceptar oferta" y la pantalla
+// "¡Trato cerrado!" (mockup 5.1). Se agregan una sola vez por navegador.
+// Para volver a generarlas cambia la clave (v2 -> v3) y recarga la página.
+const demo = 'demo@aloe.ulima.edu.pe';
+const CLAVE_OFERTAS_PRUEBA = 'tablon_demo_ofertas_prueba_v2';
+
+export function agregarOfertasDePrueba() {
+  if (localStorage.getItem(CLAVE_OFERTAS_PRUEBA)) return;
+  // [aviso de Rosa, comprador, monto, mensaje]
+  const extra = [
+    ['demo-producto-2', diego, 45, '¿Me lo dejarías en S/ 45? Lo necesito para el parcial.'],
+    ['demo-producto-4', demo, 55, 'Hola, ¿aceptarías S/ 55? Puedo recogerlo hoy.'],
+    ['demo-producto-6', diego, 65, 'Te ofrezco S/ 65, ¿nos vemos en la biblioteca?'],
+  ];
+  const datos = leerNegociaciones();
+  extra.forEach(([avisoId, comprador, monto, mensaje], indice) => {
+    const aviso = avisos().find((item) => item.id === avisoId);
+    if (!aviso || aviso.status !== 'Publicado') return;
+    const yaTiene = datos.ofertas.some(
+      (oferta) =>
+        oferta.avisoId === avisoId &&
+        oferta.comprador === comprador &&
+        oferta.estado === 'Pendiente',
+    );
+    if (yaTiene) return;
+    const id = `${CLAVE_OFERTAS_PRUEBA}-${indice}`;
+    datos.ofertas.unshift({
+      id,
+      avisoId,
+      titulo: aviso.title,
+      vendedor: aviso.owner,
+      comprador,
+      monto,
+      turno: aviso.owner,
+      estado: 'Pendiente',
+      historial: [
+        {
+          id: id + '-mensaje',
+          autor: comprador,
+          texto: mensaje,
+          monto,
+          fecha: new Date(Date.now() - indice * 3600000).toISOString(),
+        },
+      ],
+    });
+  });
+  guardarNegociaciones(datos);
+  localStorage.setItem(CLAVE_OFERTAS_PRUEBA, '1');
+}

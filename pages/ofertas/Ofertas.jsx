@@ -4,6 +4,7 @@ import { obtenerAviso } from '../../assets/js/compartido/storage.js';
 import { reputacion } from '../../assets/js/hu6/reputacion.js';
 import Marco, { dinero, useNegociaciones } from '../compartido/Marco.jsx';
 import ModalOferta from './ModalOferta.jsx';
+import AcuerdoGenerado from '../acuerdos/AcuerdoGenerado.jsx';
 import '../../assets/css/ofertas.css';
 
 function fechaCorta(fecha) {
@@ -42,6 +43,7 @@ export default function Ofertas() {
   const [filtro, setFiltro] = useState('Todas');
   const [modal, setModal] = useState(null);
   const [mensaje, setMensaje] = useState('');
+  const [ofertaAceptada, setOfertaAceptada] = useState(null);
   const { ofertas, acuerdos } = useNegociaciones();
   const correo = usuarioActivo().correo;
 
@@ -157,6 +159,16 @@ export default function Ofertas() {
       </a>
     );
   }
+
+  const acuerdoNuevo = ofertaAceptada ? acuerdoDe(ofertaAceptada) : null;
+    if (acuerdoNuevo) {
+      return (
+        <AcuerdoGenerado
+          acuerdo={acuerdoNuevo}
+          volver={() => setOfertaAceptada(null)}
+        />
+      );
+    }
 
   return (
     <Marco
@@ -323,8 +335,12 @@ export default function Ofertas() {
           accion={modal.accion}
           cerrar={() => setModal(null)}
           completar={() => {
+            if (modal.accion === 'aceptar') {
+              setOfertaAceptada(modal.oferta.id);
+            } else {
+              setMensaje('La oferta se actualizó correctamente.');
+            }
             setModal(null);
-            setMensaje('La oferta se actualizó correctamente.');
           }}
         />
       )}

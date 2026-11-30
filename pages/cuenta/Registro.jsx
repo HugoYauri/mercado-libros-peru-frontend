@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { claveValida, registrarUsuario } from '../../assets/js/compartido/sesion.js';
 import { Modal } from '../compartido/Marco.jsx';
 import MarcoCuenta from './MarcoCuenta.jsx';
@@ -17,8 +18,10 @@ export default function Registro() {
   });
   const [tocados, setTocados] = useState({});
   const [enviado, setEnviado] = useState(false);
+  const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
   const [creada, setCreada] = useState(false);
+  const navigate = useNavigate();
 
   const errores = {};
   if (!datos.nombres.trim()) errores.nombres = 'Completa tus nombres.';
@@ -41,7 +44,7 @@ export default function Registro() {
   function marcar(event) {
     setTocados({ ...tocados, [event.target.name]: true });
   }
-  function registrar(event) {
+  async function registrar(event) {
     event.preventDefault();
     setEnviado(true);
     const camposInvalidos = Object.keys(errores);
@@ -49,11 +52,15 @@ export default function Registro() {
       event.currentTarget.elements.namedItem(camposInvalidos[0])?.focus();
       return;
     }
+    setError('');
+    setGuardando(true);
     try {
-      registrarUsuario(datos);
+      await registrarUsuario(datos);
       setCreada(true);
     } catch (problema) {
       setError(problema.message);
+    } finally {
+      setGuardando(false);
     }
   }
   function errorCampo(campo) {
@@ -81,6 +88,7 @@ export default function Registro() {
           className="hu1-formulario hu1-dos-columnas"
           onSubmit={registrar}
           noValidate
+          aria-busy={guardando}
         >
           <div className="hu1-campo">
             <label htmlFor="registro-nombres">Nombres</label>
@@ -262,7 +270,12 @@ export default function Registro() {
             >
               Cancelar
             </a>
-            <button className="hu1-boton">Crear cuenta</button>
+            <button
+              className="hu1-boton"
+              disabled={guardando}
+            >
+              {guardando ? 'Creando cuenta…' : 'Crear cuenta'}
+            </button>
           </div>
         </form>
       </section>
@@ -270,7 +283,7 @@ export default function Registro() {
         <Modal
           titulo="Cuenta creada"
           className="hu1-modal"
-          cerrar={() => location.assign('/ingresar')}
+          cerrar={() => navigate('/ingresar')}
         >
           <CuentaCreada />
         </Modal>

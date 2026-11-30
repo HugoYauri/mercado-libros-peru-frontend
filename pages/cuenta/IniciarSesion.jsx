@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { iniciarSesion } from '../../assets/js/compartido/sesion.js';
 import MarcoCuenta from './MarcoCuenta.jsx';
 import { AvisoCuenta, CampoClave } from './ComponentesCuenta.jsx';
@@ -6,21 +7,25 @@ import { AvisoCuenta, CampoClave } from './ComponentesCuenta.jsx';
 export default function IniciarSesion() {
   const [error, setError] = useState('');
   const [ingresando, setIngresando] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  function ingresar(event) {
+  async function ingresar(event) {
     event.preventDefault();
     const datos = new FormData(event.currentTarget);
+    setError('');
     setIngresando(true);
     try {
-      const usuario = iniciarSesion(datos.get('correo'), datos.get('clave'));
+      const usuario = await iniciarSesion(datos.get('correo'), datos.get('clave'));
       const destino = new URLSearchParams(location.search).get('returnTo');
       let ruta = usuario.rol === 'administrador' ? '/administracion' : '/mi-cuenta';
       if (destino && destino.startsWith('/') && !destino.startsWith('//')) {
         ruta = destino;
       }
-      window.location.assign(ruta);
+      navigate(ruta);
     } catch (problema) {
       setError(problema.message);
+    } finally {
       setIngresando(false);
     }
   }
@@ -76,7 +81,7 @@ export default function IniciarSesion() {
                 disabled={ingresando}
               />
               <div className="hu1-login-opciones">
-                <span className="hu1-ayuda">Sesión en este navegador</span>
+                <span className="hu1-ayuda">Sesión con API (JWT en memoria)</span>
                 <a
                   className="hu1-enlace"
                   href="/recuperar-contrasena"
@@ -101,11 +106,11 @@ export default function IniciarSesion() {
               </a>
             </p>
             <details className="hu1-demo">
-              <summary>Cuentas para probar el avance</summary>
+              <summary>Cuentas reales para probar el avance</summary>
               <p>Rosa: rosa.quispe@aloe.ulima.edu.pe / Rosa2026!</p>
               <p>Diego: diego.salazar@aloe.ulima.edu.pe / Diego2026!</p>
               <p>Administración: admin@aloe.ulima.edu.pe / Admin2026!</p>
-              <p>Son cuentas locales de demostración. No uses contraseñas personales.</p>
+              <p>Autenticadas contra PostgreSQL vía Node + Express API.</p>
             </details>
           </div>
         </section>

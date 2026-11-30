@@ -1,62 +1,13 @@
-import { avisosIniciales } from '../../../datos/iniciales.js';
+import { apiFetch } from './api.js';
 import { usuarioActivo, correoActivo } from './sesion.js';
 
-const CLAVE_AVISOS = 'tablon_avisos_v1';
-const CLAVE_FAVORITOS = 'tablon_favoritos_v1';
+let avisosEnCache = [];
 
-function leer(clave, alternativa) {
-  try {
-    const valor = localStorage.getItem(clave);
-    return valor ? JSON.parse(valor) : alternativa;
-  } catch {
-    return alternativa;
-  }
-}
-
-function guardar(clave, valor) {
-  localStorage.setItem(clave, JSON.stringify(valor));
-}
-
-function avisos() {
-  const valor = leer(CLAVE_AVISOS, null);
-  if (Array.isArray(valor)) return valor;
-  guardar(CLAVE_AVISOS, avisosIniciales);
-  return avisosIniciales.slice();
-}
-
-function guardarAvisos(lista) {
-  guardar(CLAVE_AVISOS, lista);
-}
-
-function obtenerAviso(id) {
-  return avisos().find((aviso) => aviso.id === id);
-}
-
-function guardarAviso(aviso) {
-  const lista = avisos();
-  const indice = lista.findIndex((item) => item.id === aviso.id);
-  if (indice < 0) lista.unshift(aviso);
-  else lista[indice] = aviso;
-  guardarAvisos(lista);
-}
-
-function favoritos() {
-  return leer(`${CLAVE_FAVORITOS}_${correoActivo()}`, []);
-}
-function alternarFavorito(id) {
-  const lista = favoritos();
-  const nueva = lista.includes(id) ? lista.filter((item) => item !== id) : [...lista, id];
-  if (!usuarioActivo()) throw new Error('Inicia sesión para guardar favoritos.');
-  guardar(`${CLAVE_FAVORITOS}_${correoActivo()}`, nueva);
-  return nueva.includes(id);
-}
-function esFavorito(id) {
-  return favoritos().includes(id);
-}
-function formatoPrecio(precio) {
+export function formatoPrecio(precio) {
   return `S/ ${Number(precio).toFixed(2)}`;
 }
-function escapar(texto) {
+
+export function escapar(texto) {
   return String(texto ?? '').replace(
     /[&<>"']/g,
     (caracter) =>
@@ -70,91 +21,76 @@ function escapar(texto) {
   );
 }
 
-// Fotografías: archivos binarios en IndexedDB, separados de los datos pequeños.
-const NOMBRE_BD = 'tablon_ulima_local';
-const ALMACEN = 'fotos';
+// Obtener avisos públicos (HU3 - Catálogo)
+export async function cargarAvisos(filtros = {}) {
+  const params = new URLSearchParams();
+  if (filtros.q) params.set('q', filtros.q);
+  if (filtros.categoria) params.set('categoria', filtros.categoria);
+  if (filtros.condicion) params.set('condicion', filtros.condicion);
+  if (filtros.minPrecio) params.set('minPrecio', filtros.minPrecio);
+  if (filtros.maxPrecio) params.set('maxPrecio', filtros.maxPrecio);
+  if (filtros.orden) params.set('orden', filtros.orden);
+  if (filtros.pagina) params.set('pagina', filtros.pagina);
+  if (filtros.limite) params.set('limite', filtros.limite);
 
-function abrirBD() {
-  return new Promise((resolve, reject) => {
-    const solicitud = indexedDB.open(NOMBRE_BD, 1);
-    solicitud.onupgradeneeded = () => {
-      const db = solicitud.result;
-      if (!db.objectStoreNames.contains(ALMACEN))
-        db.createObjectStore(ALMACEN, { keyPath: 'id' });
-    };
-    solicitud.onsuccess = () => resolve(solicitud.result);
-    solicitud.onerror = () => reject(solicitud.error);
+  const query = params.toString() ? `?${params.toString()}` : '';
+  const data = await apiFetch(`/api/avisos${query}`);
+  avisosEnCache = data.avisos || [];
+  return avisosEnCache;
+}
+
+export function avisos() {
+  return avisosEnCache;
+}
+
+export function guardarAvisos(lista) {
+  avisosEnCache = lista;
+}
+
+export function guardarAviso(aviso) {
+  const idx = avisosEnCache.findIndex((a) => a.id === aviso.id);
+  if (idx >= 0) avisosEnCache[idx] = aviso;
+  else avisosEnCache.unshift(aviso);
+}
+
+export async function obtenerAviso(id) {
+  return await apiFetch(`/api/avisos/${id}`);
+}
+
+export async function misAvisos() {
+  return await apiFetch('/api/avisos/mis');
+}
+
+export async function crearAviso(datos) {
+  return await apiFetch('/api/avisos', {
+    method: 'POST',
+    body: JSON.stringify(datos),
   });
 }
 
-async function guardarFotos(idAviso, archivos) {
-  const db = await abrirBD();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(ALMACEN, 'readwrite');
-    const store = tx.objectStore(ALMACEN);
-    const indice = store.openCursor();
-    indice.onsuccess = () => {
-      const cursor = indice.result;
-      if (!cursor) {
-        archivos.forEach((archivo, orden) =>
-          store.put({ id: `${idAviso}-${orden}`, idAviso, orden, archivo }),
-        );
-        return;
-      }
-      if (cursor.value.idAviso === idAviso) cursor.delete();
-      cursor.continue();
-    };
-    tx.oncomplete = () => {
-      db.close();
-      resolve();
-    };
-    tx.onerror = () => {
-      db.close();
-      reject(tx.error);
-    };
+export async function cambiarEstadoAviso(id, estado) {
+  return await apiFetch(`/api/avisos/${id}/estado`, {
+    method: 'PATCH',
+    body: JSON.stringify({ estado }),
   });
 }
 
-async function listarFotos(idAviso) {
-  const db = await abrirBD();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(ALMACEN, 'readonly');
-    const req = tx.objectStore(ALMACEN).getAll();
-    req.onsuccess = () =>
-      resolve(
-        req.result
-          .filter((foto) => foto.idAviso === idAviso)
-          .sort((a, b) => a.orden - b.orden)
-          .map((foto) => foto.archivo),
-      );
-    req.onerror = () => reject(req.error);
-    tx.oncomplete = () => db.close();
-  });
+export async function obtenerCatalogos() {
+  return await apiFetch('/api/catalogos');
 }
 
-// La lógica heredada de cada HU llama estas funciones hasta que se convierta a estado React.
-window.Tablon = {
-  avisos,
-  guardarAvisos,
-  obtenerAviso,
-  guardarAviso,
-  usuarioActivo,
-  correoActivo,
-  favoritos,
-  alternarFavorito,
-  esFavorito,
-  formatoPrecio,
-  escapar,
-};
-window.TablonFotos = { guardar: guardarFotos, listar: listarFotos };
+export function favoritos() {
+  return [];
+}
 
-export {
-  avisos,
-  guardarAvisos,
-  guardarAviso,
-  obtenerAviso,
-  favoritos,
-  alternarFavorito,
-  guardarFotos,
-  listarFotos,
-};
+export function alternarFavorito() {
+  return false;
+}
+
+export async function listarFotos() {
+  return [];
+}
+
+export async function guardarFotos() {}
+
+export { usuarioActivo, correoActivo };

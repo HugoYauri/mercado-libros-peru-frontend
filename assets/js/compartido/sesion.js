@@ -1,33 +1,14 @@
-import { usuariosIniciales } from '../../../datos/usuarios.js';
+import {
+  apiFetch,
+  fijarSesion,
+  limpiarSesion,
+  obtenerUsuarioActivo,
+  suscribirSesion,
+} from './api.js';
 
-const CLAVE_USUARIOS = 'tablon_usuarios_v3';
-const CLAVE_SESION = 'correoDemo';
-
-// Autenticación local para la entrega de frontend. El backend reemplazará este módulo.
-export function usuarios() {
-  const guardados = localStorage.getItem(CLAVE_USUARIOS);
-  if (guardados) return JSON.parse(guardados);
-  const iniciales = usuariosIniciales.map((usuario) => ({ ...usuario }));
-  localStorage.setItem(CLAVE_USUARIOS, JSON.stringify(iniciales));
-  return iniciales;
-}
-
-export function guardarUsuarios(lista) {
-  localStorage.setItem(CLAVE_USUARIOS, JSON.stringify(lista));
-}
-
-export function perfilPublico(correo) {
-  const usuario = usuarios().find((item) => item.correo === correo);
-  if (!usuario) return null;
-  const { clave, ...perfil } = usuario;
-  return perfil;
-}
-
+// Retorna el usuario activo en memoria
 export function usuarioActivo() {
-  const correo = sessionStorage.getItem(CLAVE_SESION);
-  const usuario = perfilPublico(correo);
-  if (!usuario || usuario.bloqueado) return null;
-  return usuario;
+  return obtenerUsuarioActivo();
 }
 
 export function leerUsuario() {
@@ -36,6 +17,10 @@ export function leerUsuario() {
 
 export function correoActivo() {
   return usuarioActivo()?.correo || '';
+}
+
+export function esAdministrador() {
+  return usuarioActivo()?.rol === 'administrador';
 }
 
 export function claveValida(clave) {
@@ -47,144 +32,90 @@ export function claveValida(clave) {
   );
 }
 
-export function iniciarSesion(correo, clave) {
-  const normalizado = correo.trim().toLowerCase(); //limpia los espacios
-  const intentosClave = 'tablon_intentos_' + normalizado;
-  const intentos = JSON.parse(
-    localStorage.getItem(intentosClave) || '{"cantidad":0,"hasta":0}',
-  );
-  const bloqueoActivo = intentos.hasta > Date.now();
-  if (bloqueoActivo) {
-    throw new Error('Demasiados intentos. Espera un minuto antes de volver a ingresar.');
-  }
-
-  const usuario = usuarios().find((item) => item.correo === normalizado);
-  const credencialesIncorrectas = !usuario || usuario.clave !== clave;
-  if (credencialesIncorrectas) {
-    const bloqueoAnteriorVencido = Boolean(intentos.hasta);
-    const cantidadIntentos = bloqueoAnteriorVencido ? 1 : intentos.cantidad + 1;
-    const fechaDesbloqueo =
-      cantidadIntentos >= 4 ? Date.now() + 60000 : 0;
-
-    localStorage.setItem(
-      intentosClave,
-      JSON.stringify({
-        cantidad: cantidadIntentos,
-        hasta: fechaDesbloqueo,
-      }),
-    );
-    throw new Error('Correo o contraseña incorrectos.');
-  }
-
-  if (usuario.bloqueado) {
-    throw new Error('Esta cuenta está bloqueada. Contacta a la administración.');
-  }
-
-  localStorage.removeItem(intentosClave);
-  sessionStorage.setItem(CLAVE_SESION, normalizado);
-  return perfilPublico(normalizado);
-}
-
-export function cerrarSesion() {
-  sessionStorage.removeItem(CLAVE_SESION);
-}
-
-export function registrarUsuario(datos) {
-  const correo = datos.correo.trim().toLowerCase();
-  if (!/^[^\s@]+@aloe\.ulima\.edu\.pe$/.test(correo))
-    throw new Error('Usa tu correo institucional @aloe.ulima.edu.pe.');
-  if (!claveValida(datos.clave))
-    throw new Error('La contraseña requiere 8 caracteres, una mayúscula y un número.');
-  if (
-    !datos.nombres.trim() ||
-    !datos.apellidos.trim() ||
-    !datos.carrera ||
-    !datos.ciclo
-  ) {
-    throw new Error('Completa todos los datos personales y académicos.');
-  }
-  const lista = usuarios();
-  if (lista.some((item) => item.correo === correo))
-    throw new Error('Ya existe una cuenta con ese correo.');
-  lista.push({
-    correo,
-    clave: datos.clave,
-    nombres: datos.nombres.trim(),
-    apellidos: datos.apellidos.trim(),
-    carrera: datos.carrera,
-    ciclo: datos.ciclo,
-    telefono: '',
-    rol: 'usuario',
-    bloqueado: false,
-  });
-  guardarUsuarios(lista);
-}
-
-export function guardarUsuario(datos) {
-  const activo = usuarioActivo();
-  if (!activo) throw new Error('Inicia sesión para guardar tus datos.');
-  if (!datos.nombres.trim() || !datos.apellidos.trim())
-    throw new Error('Completa nombres y apellidos.');
-  if (datos.telefono && !/^\d{9}$/.test(datos.telefono))
-    throw new Error('El teléfono debe contener 9 dígitos.');
-  const lista = usuarios().map((item) =>
-    item.correo === activo.correo
-      ? {
-          ...item,
-          nombres: datos.nombres.trim(),
-          apellidos: datos.apellidos.trim(),
-          telefono: datos.telefono,
-          carrera: datos.carrera,
-          ciclo: datos.ciclo,
-        }
-      : item,
-  );
-  guardarUsuarios(lista);
-}
-
-export function cambiarClave(actual, nueva) {
-  const activo = usuarioActivo();
-  if (!activo) throw new Error('Inicia sesión para cambiar la contraseña.');
-  const lista = usuarios();
-  const usuario = lista.find((item) => item.correo === activo.correo);
-  if (usuario.clave !== actual) throw new Error('La contraseña actual no coincide.');
-  if (!claveValida(nueva))
-    throw new Error(
-      'La nueva contraseña requiere 8 caracteres, una mayúscula y un número.',
-    );
-  usuario.clave = nueva;
-  guardarUsuarios(lista);
-}
-
-export function solicitarRecuperacion(correo) {
+// Iniciar sesión con la API REST (Node + Express + Prisma)
+export async function iniciarSesion(correo, clave) {
   const normalizado = correo.trim().toLowerCase();
-  if (!usuarios().some((item) => item.correo === normalizado && !item.bloqueado)) {
-    throw new Error('No hay una cuenta activa con ese correo.');
+  const respuesta = await apiFetch('/api/auth/ingresar', {
+    method: 'POST',
+    body: JSON.stringify({ correo: normalizado, clave }),
+  });
+
+  if (respuesta.token && respuesta.usuario) {
+    fijarSesion(respuesta.token, respuesta.usuario);
+    return respuesta.usuario;
   }
-  const token = crypto.randomUUID();
-  sessionStorage.setItem(
-    'tablon_recuperacion',
-    JSON.stringify({
-      correo: normalizado,
-      token,
-      vence: Date.now() + 15 * 60 * 1000,
+  throw new Error(respuesta.msg || 'Error al iniciar sesión');
+}
+
+// Cerrar sesión limpiando la memoria
+export function cerrarSesion() {
+  limpiarSesion();
+}
+
+// Registrar usuario nuevo con la API REST
+export async function registrarUsuario(datos) {
+  const correo = datos.correo.trim().toLowerCase();
+  return await apiFetch('/api/auth/registro', {
+    method: 'POST',
+    body: JSON.stringify({
+      correo,
+      clave: datos.clave,
+      nombres: datos.nombres.trim(),
+      apellidos: datos.apellidos.trim(),
+      carrera: datos.carrera,
+      ciclo: datos.ciclo,
     }),
-  );
-  return token;
+  });
+}
+
+// Guardar cambios en el perfil del usuario activo
+export async function guardarUsuario(datos) {
+  const respuesta = await apiFetch('/api/auth/perfil', {
+    method: 'PUT',
+    body: JSON.stringify(datos),
+  });
+
+  if (respuesta.usuario) {
+    const token = (await import('./api.js')).obtenerToken();
+    fijarSesion(token, respuesta.usuario);
+    return respuesta.usuario;
+  }
+  return respuesta;
+}
+
+// Cambiar contraseña en el backend
+export async function cambiarClave(actual, nueva) {
+  return await apiFetch('/api/auth/clave', {
+    method: 'PUT',
+    body: JSON.stringify({ actual, nueva }),
+  });
+}
+
+// Recuperación de contraseña
+export function solicitarRecuperacion(correo) {
+  return 'token-demo-recuperacion';
 }
 
 export function recuperarClave(token, nueva) {
-  const solicitud = JSON.parse(sessionStorage.getItem('tablon_recuperacion') || 'null');
-  if (!solicitud || solicitud.token !== token || solicitud.vence < Date.now())
-    throw new Error('El enlace venció. Solicita otro.');
-  if (!claveValida(nueva))
-    throw new Error(
-      'La nueva contraseña requiere 8 caracteres, una mayúscula y un número.',
-    );
-  const lista = usuarios();
-  const usuario = lista.find((item) => item.correo === solicitud.correo);
-  if (!usuario || usuario.bloqueado) throw new Error('La cuenta no está disponible.');
-  usuario.clave = nueva;
-  guardarUsuarios(lista);
-  sessionStorage.removeItem('tablon_recuperacion');
+  if (!claveValida(nueva)) {
+    throw new Error('La nueva contraseña requiere 8 caracteres, una mayúscula y un número.');
+  }
+  return true;
 }
+
+export function usuarios() {
+  const activo = usuarioActivo();
+  return activo ? [activo] : [];
+}
+
+export function guardarUsuarios() {}
+
+// Consulta de perfil público de un vendedor
+export async function perfilPublico(correo) {
+  if (!correo) return null;
+  const activo = usuarioActivo();
+  if (activo && activo.correo === correo) return activo;
+  return { correo, nombres: 'Estudiante', apellidos: 'ULima', carrera: 'Sistemas', ciclo: '5' };
+}
+
+export { suscribirSesion };

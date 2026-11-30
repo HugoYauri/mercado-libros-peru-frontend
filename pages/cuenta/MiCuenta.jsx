@@ -1,14 +1,13 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   usuarioActivo,
   guardarUsuario,
   cambiarClave,
   cerrarSesion,
+  suscribirSesion,
 } from '../../assets/js/compartido/sesion.js';
-import { avisos } from '../../assets/js/compartido/storage.js';
-import { reputacion } from '../../assets/js/hu6/reputacion.js';
-import { puntosCampus } from '../../assets/js/hu5/acuerdos.js';
-import { useNegociaciones } from '../compartido/Marco.jsx';
+import { apiFetch } from '../../assets/js/compartido/api.js';
 import MarcoCuenta from './MarcoCuenta.jsx';
 import { AvisoCuenta, CampoClave, carreras } from './ComponentesCuenta.jsx';
 
@@ -16,48 +15,108 @@ export default function MiCuenta() {
   const [usuario, setUsuario] = useState(usuarioActivo);
   const [mensaje, setMensaje] = useState('');
   const [error, setError] = useState('');
-  const { acuerdos } = useNegociaciones();
-  const propios = acuerdos.filter(
-    (acuerdo) =>
-      acuerdo.comprador === usuario.correo || acuerdo.vendedor === usuario.correo,
-  );
-  const cerrados = propios.filter((acuerdo) => acuerdo.estado === 'Cerrado');
-  const publicados = avisos().filter(
-    (aviso) => aviso.owner === usuario.correo && aviso.status === 'Publicado',
-  );
-  const valoracion = reputacion(usuario.correo);
+  const [guardando, setGuardando] = useState(false);
+  const [cambiandoClave, setCambiandoClave] = useState(false);
+  const [metricas, setMetricas] = useState({ publicaciones: 0, acuerdos: 0, entregas: 0 });
+  const [puntos, setPuntos] = useState([]);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    return suscribirSesion((nuevo) => setUsuario(nuevo));
+  }, []);
+
+  // Cargar datos dinámicos desde la API (puntos de campus y actividad del usuario)
+  useEffect(() => {
+    let activo = true;
+
+    async function cargarDatos() {
+      try {
+        const [catData, avisosData, acuerdosData] = await Promise.all([
+          apiFetch('/api/catalogos').catch(() => ({ puntosEncuentro: [] })),
+          apiFetch('/api/avisos/mis').catch(() => []),
+          apiFetch('/api/acuerdos').catch(() => [])
+        ]);
+
+        if (!activo) return;
+        if (catData?.puntosEncuentro) {
+          setPuntos(catData.puntosEncuentro);
+        }
+
+        const misAvisos = Array.isArray(avisosData) ? avisosData : [];
+        const misAcuerdos = Array.isArray(acuerdosData) ? acuerdosData : [];
+        const cerrados = misAcuerdos.filter((a) => a.estado === 'Cerrado');
+        const entregasMias = misAcuerdos.filter((a) =>
+          a.confirmaciones?.includes(usuario?.correo)
+        );
+
+        setMetricas({
+          publicaciones: misAvisos.filter((a) => a.status === 'Publicado').length,
+          acuerdos: cerrados.length,
+          entregas: entregasMias.length
+        });
+      } catch (err) {
+        console.error('Error cargando actividad:', err);
+      }
+    }
+
+    if (usuario) {
+      cargarDatos();
+    }
+    return () => { activo = false; };
+  }, [usuario]);
+
+  if (!usuario) {
+    return (
+      <MarcoCuenta privado>
+        <p className="hu1-intro">Cargando datos de la cuenta...</p>
+      </MarcoCuenta>
+    );
+  }
+
   const nombre = usuario.nombres + ' ' + usuario.apellidos;
 
-  function guardar(event) {
+  async function guardar(event) {
     event.preventDefault();
+    setGuardando(true);
+    setError('');
+    setMensaje('');
     try {
-      guardarUsuario(Object.fromEntries(new FormData(event.currentTarget)));
-      setUsuario(usuarioActivo());
+      const form = new FormData(event.currentTarget);
+      const datos = Object.fromEntries(form.entries());
+      const actualizado = await guardarUsuario(datos);
+      setUsuario(actualizado);
       setMensaje('Datos personales guardados.');
-      setError('');
     } catch (problema) {
-      setMensaje('');
       setError(problema.message);
+    } finally {
+      setGuardando(false);
     }
   }
-  function actualizarClave(event) {
+
+  async function actualizarClave(event) {
     event.preventDefault();
-    const datos = new FormData(event.currentTarget);
+    setCambiandoClave(true);
+    setError('');
+    setMensaje('');
+    const form = event.currentTarget;
+    const datos = new FormData(form);
     try {
-      if (datos.get('nueva') !== datos.get('confirmar'))
+      if (datos.get('nueva') !== datos.get('confirmar')) {
         throw new Error('Las contraseñas no coinciden.');
-      cambiarClave(datos.get('actual'), datos.get('nueva'));
-      event.currentTarget.reset();
-      setMensaje('Contraseña actualizada.');
-      setError('');
+      }
+      await cambiarClave(datos.get('actual'), datos.get('nueva'));
+      form.reset();
+      setMensaje('Contraseña actualizada correctamente.');
     } catch (problema) {
-      setMensaje('');
       setError(problema.message);
+    } finally {
+      setCambiandoClave(false);
     }
   }
+
   function salir() {
     cerrarSesion();
-    window.location.assign('/');
+    navigate('/');
   }
 
   return (
@@ -77,6 +136,7 @@ export default function MiCuenta() {
             className="hu1-formulario"
             onSubmit={guardar}
             key={JSON.stringify(usuario)}
+            aria-busy={guardando}
           >
             <div className="hu1-campo">
               <label htmlFor="cuenta-nombres">Nombres</label>
@@ -158,7 +218,12 @@ export default function MiCuenta() {
               </div>
             </div>
             <div className="hu1-acciones">
-              <button className="hu1-boton">Guardar cambios</button>
+              <button
+                className="hu1-boton"
+                disabled={guardando}
+              >
+                {guardando ? 'Guardando…' : 'Guardar cambios'}
+              </button>
               <button
                 type="reset"
                 className="hu1-enlace"
@@ -173,6 +238,7 @@ export default function MiCuenta() {
           <form
             className="hu1-formulario"
             onSubmit={actualizarClave}
+            aria-busy={cambiandoClave}
           >
             <CampoClave
               etiqueta="Contraseña actual"
@@ -194,16 +260,20 @@ export default function MiCuenta() {
               autoComplete="new-password"
               required
             />
-            <button className="hu1-boton hu1-ancho">Actualizar contraseña</button>
+            <button
+              className="hu1-boton hu1-ancho"
+              disabled={cambiandoClave}
+            >
+              {cambiandoClave ? 'Actualizando…' : 'Actualizar contraseña'}
+            </button>
           </form>
           <div className="hu1-preferencias">
-            <h2>Punto de encuentro preferido</h2>
+            <h2>Puntos de encuentro (Campus)</h2>
             <p className="hu1-ayuda">
-              Próximamente podrás guardar tu preferencia. Por ahora, el punto se elige al
-              coordinar cada acuerdo.
+              Obtenidos dinámicamente desde el backend.
             </p>
             <div className="hu1-puntos">
-              {puntosCampus.map((punto) => (
+              {puntos.map((punto) => (
                 <button
                   key={punto}
                   type="button"
@@ -226,46 +296,23 @@ export default function MiCuenta() {
             </div>
             <h3>{nombre}</h3>
             <p>
-              {valoracion.recibidas.length
-                ? 'Reputación ' + valoracion.promedio.toFixed(1)
-                : 'Sin calificaciones todavía'}{' '}
-              · {cerrados.length} acuerdos cerrados
-            </p>
-            <button
-              type="button"
-              className="hu1-secundario"
-              disabled
-              aria-describedby="foto-pendiente"
-            >
-              Cambiar fotografía
-            </button>
-            <p
-              id="foto-pendiente"
-              className="hu1-ayuda"
-            >
-              Próximamente
+              {usuario.rol === 'administrador' ? 'Cuenta Administrador' : 'Estudiante'} · {metricas.acuerdos} acuerdos cerrados
             </p>
           </section>
           <section className="hu1-panel hu1-actividad">
-            <h2>Mi actividad</h2>
+            <h2>Mi actividad (Datos reales)</h2>
             <dl>
               <div>
                 <dt>Avisos publicados</dt>
-                <dd>{publicados.length}</dd>
+                <dd>{metricas.publicaciones}</dd>
               </div>
               <div>
                 <dt>Acuerdos cerrados</dt>
-                <dd>{cerrados.length}</dd>
+                <dd>{metricas.acuerdos}</dd>
               </div>
               <div>
-                <dt>Entregas confirmadas por mí</dt>
-                <dd>
-                  {
-                    propios.filter((acuerdo) =>
-                      acuerdo.confirmaciones.includes(usuario.correo),
-                    ).length
-                  }
-                </dd>
+                <dt>Entregas confirmadas</dt>
+                <dd>{metricas.entregas}</dd>
               </div>
             </dl>
             <div className="hu1-actividad-enlaces">
@@ -298,7 +345,7 @@ export default function MiCuenta() {
           <section className="hu1-panel hu1-cerrar-sesion">
             <div>
               <h2>Cerrar sesión</h2>
-              <p>En este dispositivo</p>
+              <p>Limpiar sesión de memoria</p>
             </div>
             <button onClick={salir}>Salir</button>
           </section>

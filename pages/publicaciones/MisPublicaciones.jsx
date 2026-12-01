@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { avisos, listarFotos } from '../../assets/js/compartido/storage.js';
+import { useNavigate } from 'react-router-dom';
+import { avisos, misAvisos, duplicarAviso } from '../../assets/js/compartido/storage.js';
 import { usuarioActivo } from '../../assets/js/compartido/sesion.js';
 import { cambiarEstadoPublicacion } from '../../assets/js/hu2/publicaciones.js';
 import Marco, { dinero, useNegociaciones } from '../compartido/Marco.jsx';
@@ -42,30 +43,11 @@ function fechaPublicacion(aviso) {
   return new Date(aviso.published).toLocaleDateString('es-PE');
 }
 
-function FilaPublicacion({ aviso, ofertas, seleccionar }) {
-  const [foto, setFoto] = useState(aviso.imagen || '');
+function FilaPublicacion({ aviso, ofertas, seleccionar, duplicar }) {
+  const foto = aviso.fotos?.[0] || (aviso.imagen === '/imagenes/libro.svg' ? '' : aviso.imagen);
   const editable = !estadosNoEditables.includes(aviso.status);
   const pendientes = contarOfertas(ofertas, 'Pendiente');
   const aceptadas = contarOfertas(ofertas, 'Aceptada');
-
-  useEffect(() => {
-    let vigente = true;
-    let url = '';
-    listarFotos(aviso.id)
-      .then((fotos) => {
-        if (vigente && fotos.length) {
-          url = URL.createObjectURL(fotos[0]);
-          setFoto(url);
-        }
-      })
-      .catch(() => {
-        // Si la foto local no está disponible, se mantiene el marcador visual.
-      });
-    return () => {
-      vigente = false;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [aviso.id]);
 
   function abrirModal(event, estado) {
     event.currentTarget.closest('details').open = false;
@@ -91,7 +73,7 @@ function FilaPublicacion({ aviso, ofertas, seleccionar }) {
             className="hu2-miniatura-lista hu2-sin-foto"
             aria-label="Sin fotografía"
           >
-            {aviso.status === 'Borrador' && <span>sin foto</span>}
+            <span>Sin foto</span>
           </div>
         )}
       </td>
@@ -104,13 +86,13 @@ function FilaPublicacion({ aviso, ofertas, seleccionar }) {
           <p className="hu2-error-campo">{aviso.motivoModeracion}</p>
         )}
       </td>
-      <td className="hu2-precio">{dinero(aviso.price)}</td>
-      <td>
+      <td className="hu2-precio" data-etiqueta="Precio">{dinero(aviso.price)}</td>
+      <td data-etiqueta="Estado">
         <span className={'hu2-estado hu2-estado-' + aviso.status.toLowerCase()}>
           {aviso.status}
         </span>
       </td>
-      <td>
+      <td data-etiqueta="Ofertas">
         {pendientes > 0 ? (
           <a
             className="hu2-enlace"
@@ -124,7 +106,7 @@ function FilaPublicacion({ aviso, ofertas, seleccionar }) {
           </span>
         )}
       </td>
-      <td className="hu2-fecha">{fechaPublicacion(aviso)}</td>
+      <td className="hu2-fecha" data-etiqueta="Publicado">{fechaPublicacion(aviso)}</td>
       <td className="hu2-celda-acciones">
         <details className="hu2-menu-acciones">
           <summary aria-label={'Acciones de ' + aviso.title}>
@@ -152,6 +134,7 @@ function FilaPublicacion({ aviso, ofertas, seleccionar }) {
                 </button>
               </>
             )}
+            {!['Retirado','Eliminado'].includes(aviso.status) && <button type="button" onClick={e=>{e.currentTarget.closest('details').open=false;duplicar(aviso.id);}}>Duplicar aviso</button>}
             {aviso.status === 'Reservado' && <a href="/acuerdos">Gestionar entrega</a>}
             {['Publicado', 'Vendido'].includes(aviso.status) && (
               <a href={'/aviso?id=' + aviso.id}>Ver aviso</a>
@@ -167,15 +150,34 @@ function FilaPublicacion({ aviso, ofertas, seleccionar }) {
 }
 
 export default function MisPublicaciones() {
+  const navigate = useNavigate();
   const [filtro, setFiltro] = useState('Todos');
   const [busqueda, setBusqueda] = useState('');
   const [pagina, setPagina] = useState(1);
   const [seleccion, setSeleccion] = useState(null);
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useState('');
+  const [cargando, setCargando] = useState(true);
   const [listaAvisos, setListaAvisos] = useState(avisos);
   const { ofertas } = useNegociaciones();
   const correo = usuarioActivo().correo;
+
+  useEffect(() => {
+    let vigente = true;
+    misAvisos()
+      .then((propios) => {
+        if (vigente) setListaAvisos(propios);
+      })
+      .catch((problema) => {
+        if (vigente) setError(problema.message);
+      })
+      .finally(() => {
+        if (vigente) setCargando(false);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, []);
   const propios = listaAvisos.filter(
     (aviso) => aviso.owner === correo && aviso.status !== 'Eliminado',
   );
@@ -203,14 +205,19 @@ export default function MisPublicaciones() {
       ).length
     : 0;
 
+  async function duplicar(id) {
+    setError('');
+    try { const nuevo=await duplicarAviso(id); navigate('/nuevo-aviso?id='+nuevo.id); }
+    catch(e){ setError(e.message); }
+  }
   function seleccionar(datos) {
     setError('');
     setSeleccion(datos);
   }
 
-  function confirmar(estado) {
+  async function confirmar(estado) {
     try {
-      cambiarEstadoPublicacion(seleccion.id, estado);
+      await cambiarEstadoPublicacion(seleccion.id, estado);
       setSeleccion(null);
       setError('');
       setMensaje(
@@ -218,7 +225,7 @@ export default function MisPublicaciones() {
           ? 'Aviso eliminado. Las ofertas pendientes quedaron cerradas.'
           : 'Publicación actualizada.',
       );
-      setListaAvisos(avisos());
+      setListaAvisos(await misAvisos());
     } catch (problema) {
       setError(problema.message);
     }
@@ -293,6 +300,7 @@ export default function MisPublicaciones() {
           />
         )}
       </div>
+      {error && !seleccion && <p role="alert" className="hu2-alerta hu2-alerta-error">{error}</p>}
       {mensaje && (
         <p
           className="hu2-alerta hu2-alerta-exito"
@@ -301,7 +309,8 @@ export default function MisPublicaciones() {
           {mensaje}
         </p>
       )}
-      {visibles.length === 0 ? (
+      {cargando && <p role="status">Cargando tus publicaciones…</p>}
+      {cargando ? null : visibles.length === 0 ? (
         <section className="hu2-vacio hu2-panel">
           <span
             className="hu2-vacio-icono"
@@ -371,6 +380,7 @@ export default function MisPublicaciones() {
                     aviso={aviso}
                     ofertas={ofertas.filter((oferta) => oferta.avisoId === aviso.id)}
                     seleccionar={seleccionar}
+                    duplicar={duplicar}
                   />
                 ))}
               </tbody>

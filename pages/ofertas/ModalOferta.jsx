@@ -32,19 +32,25 @@ export default function ModalOferta({
   const [monto, setMonto] = useState(montoInicial);
   const [mensaje, setMensaje] = useState('');
   const [error, setError] = useState('');
+  const [guardando, setGuardando] = useState(false);
 
-  function guardar(event) {
+  async function guardar(event) {
     event.preventDefault();
+    if (guardando) return;
+    setGuardando(true);
+    setError('');
     try {
       if (esNueva) {
-        const id = enviarOferta(aviso.id, monto, mensaje);
-        completar?.(id);
+        const respuesta = await enviarOferta(aviso.id, monto, mensaje);
+        await completar?.(respuesta);
         return;
       }
-      responderOferta(oferta.id, accion, monto, mensaje);
-      completar?.();
+      await responderOferta(oferta.id, accion, monto, mensaje);
+      await completar?.();
     } catch (problema) {
       setError(problema.message);
+    } finally {
+      setGuardando(false);
     }
   }
 
@@ -70,9 +76,11 @@ export default function ModalOferta({
   if (accion === 'aceptar')
     detalle = `Se reservará el aviso por ${dinero(oferta?.monto)} y se generará un acuerdo de entrega.`;
   if (accion === 'retirar')
-    detalle = 'La otra persona ya no podrá responder esta oferta. Podrás enviar una nueva después.';
+    detalle =
+      'La otra persona ya no podrá responder esta oferta. Podrás enviar una nueva después.';
   if (accion === 'rechazar')
-    detalle = 'La negociación se cerrará y la otra persona verá que rechazaste la propuesta.';
+    detalle =
+      'La negociación se cerrará y la otra persona verá que rechazaste la propuesta.';
 
   return (
     <Modal
@@ -113,8 +121,12 @@ export default function ModalOferta({
             )}
             {esNueva && (
               <div className="hu4-precio-resumen">
-                <span>Precio pedido <strong>{dinero(precio)}</strong></span>
-                <span>Monto mínimo aceptado <strong>{dinero(minimo)}</strong></span>
+                <span>
+                  Precio pedido <strong>{dinero(precio)}</strong>
+                </span>
+                <span>
+                  Monto mínimo aceptado <strong>{dinero(minimo)}</strong>
+                </span>
               </div>
             )}
             <label>
@@ -167,21 +179,24 @@ export default function ModalOferta({
             type="button"
             className="hu3-boton hu3-boton-borde"
             onClick={cerrar}
+            disabled={guardando}
           >
             Cancelar
           </button>
           <button
             className="hu3-boton"
-            disabled={Boolean(errorMonto)}
+            disabled={Boolean(errorMonto) || guardando}
           >
-            {esNueva
-              ? 'Enviar oferta'
-              : {
-                  aceptar: 'Aceptar propuesta',
-                  contraofertar: 'Enviar contraoferta',
-                  rechazar: 'Rechazar oferta',
-                  retirar: 'Retirar oferta',
-                }[accion] || 'Confirmar'}
+            {guardando
+              ? 'Guardando…'
+              : esNueva
+                ? 'Enviar oferta'
+                : {
+                    aceptar: 'Aceptar propuesta',
+                    contraofertar: 'Enviar contraoferta',
+                    rechazar: 'Rechazar oferta',
+                    retirar: 'Retirar oferta',
+                  }[accion] || 'Confirmar'}
           </button>
         </div>
       </form>

@@ -10,7 +10,6 @@ import Marco, {
   Modal,
   useNegociaciones,
 } from '../compartido/Marco.jsx';
-import BotonReporte from '../compartido/BotonReporte.jsx';
 import CoordinarEntrega from './CoordinarEntrega.jsx';
 import ModalCancelarAcuerdo from './ModalCancelarAcuerdo.jsx';
 import {
@@ -27,9 +26,11 @@ import '../../assets/css/acuerdos.css';
 export default function DetalleAcuerdo() {
   const { id } = useParams();
   const [parametros, setParametros] = useSearchParams();
-  const { acuerdos, ofertas } = useNegociaciones();
+  const { acuerdos, ofertas, cargando, error: errorCarga, recargar } = useNegociaciones();
   const correo = usuarioActivo().correo;
-  const acuerdo = acuerdos.find((item) => item.id === id && esParticipante(item, correo));
+  const acuerdo = acuerdos.find(
+    (item) => String(item.id) === id && esParticipante(item, correo),
+  );
   const [accion, setAccion] = useState(() => {
     if (parametros.get('vista') === 'coordinar') return 'coordinar';
     if (parametros.get('vista') === 'entrega') return 'entregar';
@@ -51,20 +52,22 @@ export default function DetalleAcuerdo() {
     setAccion(tipo);
   }
 
-  function confirmar(tipo, campos = {}) {
+  async function confirmar(tipo, campos = {}) {
     if (guardando) return;
     setGuardando(true);
     try {
-      // Se reutiliza la misma función que utilizaba la pantalla original.
-      actualizarAcuerdo(id, tipo, campos);
+      await actualizarAcuerdo(id, tipo, campos);
+      const datosActualizados = await recargar();
       cerrar();
       setMensaje(
-        {
-          coordinar: 'Tu propuesta quedó guardada. La otra persona debe aprobarla.',
-          aprobar: 'Aceptaste el punto y el horario del encuentro.',
-          entregar: 'Tu confirmación de entrega quedó registrada.',
-          cancelar: 'El acuerdo fue cancelado. El motivo quedó registrado.',
-        }[tipo],
+        datosActualizados
+          ? {
+              coordinar: 'Tu propuesta quedó guardada. La otra persona debe aprobarla.',
+              aprobar: 'Aceptaste el punto y el horario del encuentro.',
+              entregar: 'Tu confirmación de entrega quedó registrada.',
+              cancelar: 'El acuerdo fue cancelado. El motivo quedó registrado.',
+            }[tipo]
+          : 'El cambio se guardó, pero no se pudo actualizar el acuerdo.',
       );
     } catch (problema) {
       setError(problema.message);
@@ -73,6 +76,16 @@ export default function DetalleAcuerdo() {
     }
   }
 
+  if (cargando && !acuerdo)
+    return (
+      <Marco
+        acuerdos
+        titulo="Cargando acuerdo…"
+      >
+        <p role="status">Cargando el detalle del acuerdo…</p>
+      </Marco>
+    );
+
   if (!acuerdo)
     return (
       <Marco
@@ -80,7 +93,7 @@ export default function DetalleAcuerdo() {
         titulo="Acuerdo no disponible"
       >
         <p className="hu5-alerta hu5-alerta-roja">
-          No existe este acuerdo o no participas en él.
+          {errorCarga || 'No existe este acuerdo o no participas en él.'}
         </p>
         <a
           className="hu5-enlace"
@@ -132,16 +145,6 @@ export default function DetalleAcuerdo() {
             </>
           )}
         </>
-      }
-      acciones={
-        !coordinando && (
-          <div className="hu5-reportar">
-            <BotonReporte
-              tipo="Usuario"
-              objetivo={contraparte}
-            />
-          </div>
-        )
       }
     >
       {mensaje && (
@@ -291,7 +294,7 @@ export default function DetalleAcuerdo() {
                 <p className="hu5-ayuda">
                   {acuerdo.estado === 'Cerrado'
                     ? 'Ambas partes confirmaron. El aviso está vendido.'
-                    : 'Al confirmar ambos, el aviso pasa a vendido y se abre la calificación.'}
+                    : 'Al confirmar ambos, el acuerdo se cierra y el aviso pasa a vendido.'}
                 </p>
               </section>
               {(puedoCoordinar || puedoAprobar) && (
@@ -331,14 +334,6 @@ export default function DetalleAcuerdo() {
                 <p className="hu5-alerta hu5-alerta-roja">
                   <strong>Acuerdo cancelado.</strong> {acuerdo.motivo}
                 </p>
-              )}
-              {acuerdo.estado === 'Cerrado' && (
-                <a
-                  className="hu5-boton"
-                  href="/calificaciones"
-                >
-                  Calificar a la contraparte
-                </a>
               )}
             </aside>
           </div>

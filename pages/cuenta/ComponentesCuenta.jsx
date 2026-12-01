@@ -1,16 +1,37 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { obtenerCatalogoCuenta } from '../../assets/js/compartido/sesion.js';
 
-export const carreras = [
-  'Administración',
-  'Ingeniería de Sistemas',
-  'Ingeniería Industrial',
-  'Contabilidad',
-  'Economía',
-  'Arquitectura',
-  'Comunicación',
-  'Derecho',
-  'Psicología',
-];
+// Carreras y puntos de encuentro desde la BD (GET /api/catalogos).
+// Devuelve { carreras, puntosEncuentro, cargando, error }.
+export function useCatalogoCuenta() {
+  const [estado, setEstado] = useState({
+    carreras: [],
+    puntosEncuentro: [],
+    cargando: true,
+    error: '',
+  });
+
+  useEffect(() => {
+    let vigente = true;
+    obtenerCatalogoCuenta()
+      .then((catalogo) => {
+        if (vigente) setEstado({ ...catalogo, cargando: false, error: '' });
+      })
+      .catch((problema) => {
+        if (vigente)
+          setEstado((previo) => ({
+            ...previo,
+            cargando: false,
+            error: problema.message,
+          }));
+      });
+    return () => {
+      vigente = false;
+    };
+  }, []);
+
+  return estado;
+}
 
 export function CampoClave({
   etiqueta = 'Contraseña',

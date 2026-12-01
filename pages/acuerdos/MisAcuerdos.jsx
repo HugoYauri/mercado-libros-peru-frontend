@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { usuarioActivo } from '../../assets/js/compartido/sesion.js';
 import { obtenerAviso } from '../../assets/js/compartido/storage.js';
 import { esParticipante } from '../../assets/js/hu4/ofertas.js';
-import { calificaciones, reputacion } from '../../assets/js/hu6/reputacion.js';
 import Marco, { dinero, useNegociaciones } from '../compartido/Marco.jsx';
 import {
   EstadoAcuerdo,
@@ -17,11 +16,10 @@ function estaTerminado(acuerdo) {
   return ['Cerrado', 'Cancelado'].includes(acuerdo.estado);
 }
 
-function FilaAcuerdo({ acuerdo, correo, pendienteCalificar }) {
-  const aviso = obtenerAviso(acuerdo.avisoId);
+function FilaAcuerdo({ acuerdo, correo }) {
+  const aviso = acuerdo.aviso || obtenerAviso(acuerdo.avisoId);
   const contraparte = acuerdo.comprador === correo ? acuerdo.vendedor : acuerdo.comprador;
   const vendo = acuerdo.vendedor === correo;
-  const valoracion = reputacion(contraparte);
   let relacion = vendo ? 'vendes a' : 'compras a';
   if (acuerdo.estado === 'Cerrado') relacion = vendo ? 'vendiste a' : 'compraste a';
   if (acuerdo.estado === 'Cancelado') relacion = vendo ? 'vendías a' : 'comprabas a';
@@ -49,13 +47,9 @@ function FilaAcuerdo({ acuerdo, correo, pendienteCalificar }) {
     etiqueta = 'Confirmar entrega';
     destino += '?vista=entrega';
     botonVerde = true;
-  } else if (pendienteCalificar) {
-    etiqueta = 'Calificar';
-    destino = '/calificaciones';
   }
   let claseBoton = 'hu5-boton';
   if (botonVerde) claseBoton += ' hu5-boton-verde';
-  else if (pendienteCalificar) claseBoton += ' hu5-boton-borde';
   else if (estaTerminado(acuerdo)) claseBoton += ' hu5-boton-detalle';
 
   return (
@@ -72,7 +66,6 @@ function FilaAcuerdo({ acuerdo, correo, pendienteCalificar }) {
         <h3>{acuerdo.titulo}</h3>
         <p>
           {referenciaAcuerdo(acuerdo.id)} · {relacion} {nombrePersona(contraparte)}
-          {valoracion.recibidas.length > 0 && ` · ${valoracion.promedio.toFixed(1)} ★`}
         </p>
         <p className={acuerdo.estado === 'Coordinado' ? 'hu5-encuentro-confirmado' : ''}>
           {encuentro}
@@ -96,19 +89,12 @@ function FilaAcuerdo({ acuerdo, correo, pendienteCalificar }) {
 }
 
 export default function MisAcuerdos() {
-  const { acuerdos } = useNegociaciones();
+  const { acuerdos, cargando, error } = useNegociaciones();
   const [filtro, setFiltro] = useState('todos');
   const [busqueda, setBusqueda] = useState('');
   const correo = usuarioActivo().correo;
+
   const propios = acuerdos.filter((acuerdo) => esParticipante(acuerdo, correo));
-  const resenas = calificaciones();
-  const pendientesCalificar = propios.filter(
-    (acuerdo) =>
-      acuerdo.estado === 'Cerrado' &&
-      !resenas.some(
-        (resena) => resena.acuerdoId === acuerdo.id && resena.autor === correo,
-      ),
-  );
   const enCurso = propios.filter((acuerdo) => !estaTerminado(acuerdo));
   const cerrados = propios.filter(estaTerminado);
   const grupos = [
@@ -137,7 +123,7 @@ export default function MisAcuerdos() {
       acuerdos
       busquedaLocal={{ valor: busqueda, cambiar: setBusqueda }}
       titulo="Mis acuerdos"
-      descripcion={`${propios.length} ${propios.length === 1 ? 'acuerdo' : 'acuerdos'} · ${enCurso.length} en curso · ${pendientesCalificar.length} ${pendientesCalificar.length === 1 ? 'pendiente' : 'pendientes'} de calificar`}
+      descripcion={`${propios.length} ${propios.length === 1 ? 'acuerdo' : 'acuerdos'} · ${enCurso.length} en curso · ${cerrados.length} ${cerrados.length === 1 ? 'finalizado' : 'finalizados'}`}
       acciones={
         <div
           className="hu5-filtros"
@@ -158,7 +144,16 @@ export default function MisAcuerdos() {
         </div>
       }
     >
-      {hayResultados ? (
+      {cargando ? (
+        <p role="status">Cargando tus acuerdos…</p>
+      ) : error ? (
+        <p
+          className="hu5-alerta hu5-alerta-roja"
+          role="alert"
+        >
+          No se pudieron cargar los acuerdos: {error}
+        </p>
+      ) : hayResultados ? (
         gruposVisibles.map(
           (grupo) =>
             grupo.acuerdos.length > 0 && (
@@ -179,9 +174,6 @@ export default function MisAcuerdos() {
                       key={acuerdo.id}
                       acuerdo={acuerdo}
                       correo={correo}
-                      pendienteCalificar={pendientesCalificar.some(
-                        (pendiente) => pendiente.id === acuerdo.id,
-                      )}
                     />
                   ))}
                 </div>

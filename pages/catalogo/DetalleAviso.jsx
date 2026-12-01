@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   avisos,
+  cargarAviso,
+  cargarAvisos,
   obtenerAviso,
-  listarFotos,
+  cargarFavoritos,
+  esFavorito,
   alternarFavorito,
-  favoritos,
+  cargarPerfilVendedor,
 } from '../../assets/js/compartido/storage.js';
 import { usuarioActivo, perfilPublico } from '../../assets/js/compartido/sesion.js';
-import { reputacion } from '../../assets/js/hu6/reputacion.js';
-import BotonReporte from '../compartido/BotonReporte.jsx';
 import TarjetaAviso from '../compartido/TarjetaAviso.jsx';
 import Marco, { dinero, useNegociaciones } from '../compartido/Marco.jsx';
 import ModalOferta from '../ofertas/ModalOferta.jsx';
@@ -29,78 +30,108 @@ function fechaCorta(fecha) {
         return new Date(Number(anio), Number(mes) - 1, Number(dia));
       })()
     : new Date(fecha);
-  return Number.isNaN(valor.getTime()) ? 'Fecha no disponible' : valor.toLocaleDateString('es-PE');
+  return Number.isNaN(valor.getTime())
+    ? 'Fecha no disponible'
+    : valor.toLocaleDateString('es-PE');
 }
 
 export default function DetalleAviso() {
   const [parametros] = useSearchParams();
+  const ubicacion = useLocation();
+  const navigate = useNavigate();
   const id = parametros.get('id');
-  const aviso = obtenerAviso(id);
+  const [aviso, setAviso] = useState(() => obtenerAviso(id));
+  const [cargandoAviso, setCargandoAviso] = useState(true);
+  const [errorCarga, setErrorCarga] = useState('');
   const usuario = usuarioActivo();
-  const { ofertas, acuerdos } = useNegociaciones();
-  const [fotos, setFotos] = useState([]);
+  const { ofertas, recargar } = useNegociaciones();
+  const fotos = aviso?.fotos || [];
   const [principal, setPrincipal] = useState(0);
-  const [guardado, setGuardado] = useState(() => favoritos().includes(id));
+  const [guardado, setGuardado] = useState(() => esFavorito(id));
+  const [acuerdosCerrados, setAcuerdosCerrados] = useState(0);
   const [modalOferta, setModalOferta] = useState('');
   const [mensajeLocal, setMensajeLocal] = useState('');
 
   useEffect(() => {
-    let cancelado = false;
-    let urls = [];
-    listarFotos(id)
-      .then((archivos) => {
-        if (cancelado) return;
-        urls = archivos.map((archivo) => URL.createObjectURL(archivo));
-        setFotos(urls);
-        setPrincipal(0);
-      })
-      .catch(() => setFotos([]));
+    let vigente = true;
+    async function cargarDatos() {
+      try {
+        await Promise.all([cargarAvisos({ limite: 100 }), cargarFavoritos()]);
+        const avisoCargado = await cargarAviso(id);
+        if (!vigente) return;
+        setAviso(avisoCargado);
+        setGuardado(esFavorito(avisoCargado.id));
+        const infoVendedor = await cargarPerfilVendedor(avisoCargado.owner).catch(
+          () => null,
+        );
+        if (vigente && infoVendedor) {
+          setAcuerdosCerrados(infoVendedor.acuerdosCerrados);
+        }
+      } catch (problema) {
+        if (vigente) setErrorCarga(problema.message);
+      } finally {
+        if (vigente) setCargandoAviso(false);
+      }
+    }
+
+    if (id) cargarDatos();
+    else setCargandoAviso(false);
+
     return () => {
-      cancelado = true;
-      urls.forEach((url) => URL.revokeObjectURL(url));
+      vigente = false;
     };
+  }, [id]);
+
+  useEffect(() => {
+    setPrincipal(0);
   }, [id]);
 
   const activa = ofertas.find(
     (oferta) =>
-      oferta.avisoId === id &&
+      String(oferta.avisoId) === String(id) &&
       oferta.comprador === usuario?.correo &&
       oferta.estado === 'Pendiente',
   );
   const vendedor = aviso ? perfilPublico(aviso.owner) : null;
-  const reputacionVendedor = aviso ? reputacion(aviso.owner) : { recibidas: [], promedio: 0 };
-  const acuerdosCerrados = acuerdos.filter(
-    (acuerdo) =>
-      acuerdo.estado === 'Cerrado' &&
-      (acuerdo.comprador === aviso?.owner || acuerdo.vendedor === aviso?.owner),
-  ).length;
-  const cursosSimilares = useMemo(
-    () =>
-      aviso
-        ? avisos()
-            .filter(
-              (otro) =>
-                otro.id !== aviso.id &&
-                otro.course === aviso.course &&
-                ['Publicado', 'Vendido'].includes(otro.status),
-            )
-            .slice(0, 3)
-        : [],
-    [id, aviso?.status],
-  );
+  const cursosSimilares = aviso
+    ? avisos()
+        .filter(
+          (otro) =>
+            otro.id !== aviso.id &&
+            otro.course === aviso.course &&
+            ['Publicado', 'Vendido'].includes(otro.status),
+        )
+        .slice(0, 3)
+    : [];
 
   function ingresar() {
-    window.location.assign(
-      '/ingresar?returnTo=' + encodeURIComponent(location.pathname + location.search),
+    navigate(
+      '/ingresar?returnTo=' + encodeURIComponent(ubicacion.pathname + ubicacion.search),
     );
   }
 
-  function alternarGuardado() {
+  async function alternarGuardado() {
     if (!usuario) {
       ingresar();
       return;
     }
-    setGuardado(alternarFavorito(id));
+    try {
+      const nuevoEstado = await alternarFavorito(aviso.id);
+      setGuardado(nuevoEstado);
+    } catch (problema) {
+      setErrorCarga(problema.message);
+    }
+  }
+
+  if (cargandoAviso) {
+    return (
+      <Marco
+        catalogo
+        titulo="Cargando aviso…"
+      >
+        <p role="status">Cargando la publicación…</p>
+      </Marco>
+    );
   }
 
   if (
@@ -114,6 +145,14 @@ export default function DetalleAviso() {
         titulo="Aviso no disponible"
         descripcion="Esta publicación no está disponible en este momento."
       >
+        {errorCarga && (
+          <p
+            className="hu3-mensaje-error"
+            role="alert"
+          >
+            No se pudo cargar el aviso: {errorCarga}
+          </p>
+        )}
         <a
           href="/catalogo"
           className="hu3-boton"
@@ -141,7 +180,9 @@ export default function DetalleAviso() {
         <>
           <a href="/catalogo">Catálogo</a>
           <span>›</span>
-          <a href={`/catalogo?categoria=${encodeURIComponent(aviso.category)}`}>{aviso.category}</a>
+          <a href={`/catalogo?categoria=${encodeURIComponent(aviso.category)}`}>
+            {aviso.category}
+          </a>
           <span>›</span>
           <span>{aviso.course}</span>
         </>
@@ -155,9 +196,20 @@ export default function DetalleAviso() {
           {mensajeLocal}
         </p>
       )}
+      {errorCarga && (
+        <p
+          className="hu3-mensaje-error"
+          role="alert"
+        >
+          No se pudo cargar el aviso: {errorCarga}
+        </p>
+      )}
       <div className="hu3-detalle">
         <div className="hu3-columna">
-          <section className="hu3-panel hu3-galeria-panel" aria-label="Fotografías del aviso">
+          <section
+            className="hu3-panel hu3-galeria-panel"
+            aria-label="Fotografías del aviso"
+          >
             <div className="hu3-galeria-principal">
               {tieneFotos ? (
                 <img
@@ -172,7 +224,10 @@ export default function DetalleAviso() {
               )}
             </div>
             {fotos.length > 1 && (
-              <div className="hu3-miniaturas" aria-label="Seleccionar fotografía">
+              <div
+                className="hu3-miniaturas"
+                aria-label="Seleccionar fotografía"
+              >
                 {fotos.map((foto, indice) => (
                   <button
                     key={foto}
@@ -181,7 +236,10 @@ export default function DetalleAviso() {
                     aria-pressed={principal === indice}
                     onClick={() => setPrincipal(indice)}
                   >
-                    <img src={foto} alt="" />
+                    <img
+                      src={foto}
+                      alt=""
+                    />
                   </button>
                 ))}
               </div>
@@ -215,7 +273,12 @@ export default function DetalleAviso() {
             <section className="hu3-seccion">
               <div className="hu3-seccion-cabecera">
                 <h2>Avisos similares del mismo curso</h2>
-                <a className="hu3-enlace" href={categoriaUrl}>Ver todos</a>
+                <a
+                  className="hu3-enlace"
+                  href={categoriaUrl}
+                >
+                  Ver todos
+                </a>
               </div>
               <div className="hu3-rejilla-productos hu3-rejilla-similares">
                 {cursosSimilares.map((similar) => (
@@ -255,8 +318,8 @@ export default function DetalleAviso() {
             {aviso.status === 'Vendido' ? (
               <div className="hu3-acciones-detalle">
                 <p className="hu3-aviso-informativo">
-                  Este aviso ya se cerró y no acepta ofertas. Puedes ver avisos parecidos del mismo
-                  curso o crear una alerta para esta búsqueda.
+                  Este aviso ya se cerró y no acepta ofertas. Puedes ver avisos parecidos
+                  del mismo curso o crear una alerta para esta búsqueda.
                 </p>
                 <a
                   className="hu3-boton"
@@ -267,7 +330,9 @@ export default function DetalleAviso() {
                 <button
                   type="button"
                   className="hu3-boton hu3-boton-borde"
-                  onClick={() => setMensajeLocal('Alerta de búsqueda preparada para esta sesión.')}
+                  onClick={() =>
+                    setMensajeLocal('Alerta de búsqueda preparada para esta sesión.')
+                  }
                 >
                   Crear alerta de búsqueda
                 </button>
@@ -279,8 +344,8 @@ export default function DetalleAviso() {
             ) : !usuario ? (
               <div className="hu3-acciones-detalle">
                 <p className="hu3-aviso-informativo">
-                  Inicia sesión con tu correo institucional para ofertar o guardar este aviso en
-                  favoritos.
+                  Inicia sesión con tu correo institucional para ofertar o guardar este
+                  aviso en favoritos.
                 </p>
                 <button
                   type="button"
@@ -304,7 +369,10 @@ export default function DetalleAviso() {
                   <time>{fechaCorta(activa.historial.at(-1)?.fecha)}</time>
                 </div>
                 <strong>{dinero(activa.monto)}</strong>
-                <p>El vendedor todavía no responde. Solo se admite una oferta activa por aviso.</p>
+                <p>
+                  El vendedor todavía no responde. Solo se admite una oferta activa por
+                  aviso.
+                </p>
                 <div className="hu3-acciones-en-linea">
                   <a
                     className="hu3-boton"
@@ -354,30 +422,26 @@ export default function DetalleAviso() {
           <section className="hu3-panel hu3-tarjeta-vendedor">
             <p className="hu3-etiqueta-seccion">Vendedor</p>
             <div className="hu3-persona">
-              <span className="hu3-persona-avatar" aria-hidden="true">
+              <span
+                className="hu3-persona-avatar"
+                aria-hidden="true"
+              >
                 {iniciales(vendedor)}
               </span>
               <div className="hu3-persona-datos">
                 <strong>{nombreVendedor}</strong>
                 <p>
-                  {vendedor?.carrera || 'Estudiante'} · {acuerdosCerrados} acuerdos cerrados
+                  {vendedor?.carrera || 'Estudiante'}
+                  {vendedor?.ciclo ? ` · ${vendedor.ciclo} ciclo` : ''}
                 </p>
               </div>
             </div>
             <div className="hu3-vendedor-resumen">
-              <strong>
-                {reputacionVendedor.recibidas.length
-                  ? `${reputacionVendedor.promedio.toFixed(1)} ★`
-                  : 'Sin calificaciones'}
-              </strong>
+              <strong>{acuerdosCerrados}</strong>
               <span>
-                {reputacionVendedor.recibidas.length
-                  ? `${reputacionVendedor.recibidas.length} calificaciones recibidas`
-                  : 'Aún no tiene opiniones'}
+                {acuerdosCerrados === 1 ? 'acuerdo cerrado' : 'acuerdos cerrados'} en el
+                tablón
               </span>
-              {reputacionVendedor.promedio >= 4.5 && (
-                <span className="hu3-insignia-confiable">Vendedor confiable</span>
-              )}
             </div>
             <a
               className="hu3-enlace"
@@ -386,16 +450,6 @@ export default function DetalleAviso() {
               Ver perfil y sus avisos →
             </a>
           </section>
-
-          {usuario?.correo !== aviso.owner && (
-            <section className="hu3-panel hu3-reporte">
-              <span>¿Este aviso incumple las normas del tablón?</span>
-              <BotonReporte
-                tipo="Aviso"
-                objetivo={aviso.id}
-              />
-            </section>
-          )}
         </aside>
       </div>
 
@@ -406,10 +460,13 @@ export default function DetalleAviso() {
           modo={modalOferta === 'nueva' ? 'nueva' : 'respuesta'}
           accion={modalOferta}
           cerrar={() => setModalOferta('')}
-          completar={(ofertaId) => {
+          completar={async (ofertaId) => {
             setModalOferta('');
-            if (ofertaId) window.location.assign('/ofertas/' + ofertaId);
-            else setMensajeLocal('Oferta retirada. Ya puedes enviar otra propuesta.');
+            if (ofertaId) navigate('/ofertas/' + ofertaId);
+            else {
+              await recargar();
+              setMensajeLocal('Oferta retirada. Ya puedes enviar otra propuesta.');
+            }
           }}
         />
       )}

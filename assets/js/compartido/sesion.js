@@ -2,6 +2,7 @@ import {
   apiFetch,
   fijarSesion,
   limpiarSesion,
+  obtenerToken,
   obtenerUsuarioActivo,
   suscribirSesion,
 } from './api.js';
@@ -68,22 +69,27 @@ export async function registrarUsuario(datos) {
   });
 }
 
-// Guardar cambios en el perfil del usuario activo
+// Vuelve a leer la cuenta desde el backend (GET /api/auth/perfil) para que
+// los datos en pantalla no queden desactualizados respecto a la BD.
+export async function refrescarSesion() {
+  const token = obtenerToken();
+  if (!token) return null;
+  const respuesta = await apiFetch('/api/auth/perfil');
+  fijarSesion(token, respuesta.usuario);
+  return respuesta.usuario;
+}
+
+// Guardar cambios en el perfil del usuario activo (PUT /api/auth/perfil)
 export async function guardarUsuario(datos) {
   const respuesta = await apiFetch('/api/auth/perfil', {
     method: 'PUT',
     body: JSON.stringify(datos),
   });
-
-  if (respuesta.usuario) {
-    const token = (await import('./api.js')).obtenerToken();
-    fijarSesion(token, respuesta.usuario);
-    return respuesta.usuario;
-  }
-  return respuesta;
+  fijarSesion(obtenerToken(), respuesta.usuario);
+  return respuesta.usuario;
 }
 
-// Cambiar contraseña en el backend
+// Cambiar contraseña en el backend (PUT /api/auth/clave)
 export async function cambiarClave(actual, nueva) {
   return await apiFetch('/api/auth/clave', {
     method: 'PUT',
@@ -91,16 +97,41 @@ export async function cambiarClave(actual, nueva) {
   });
 }
 
-// Recuperación de contraseña
-export function solicitarRecuperacion(correo) {
-  return 'token-demo-recuperacion';
+// Recuperación de contraseña — paso 1 (POST /api/auth/recuperaciones).
+// Devuelve { msg, minutos, tokenDemo? }. tokenDemo solo llega en modo demo,
+// porque el proyecto no envía correos reales.
+export async function solicitarRecuperacion(correo) {
+  return await apiFetch('/api/auth/recuperaciones', {
+    method: 'POST',
+    body: JSON.stringify({ correo: correo.trim().toLowerCase() }),
+  });
 }
 
-export function recuperarClave(token, nueva) {
+// Recuperación — paso 2: comprobar que el enlace sigue vigente.
+export async function validarRecuperacion(token) {
+  return await apiFetch(`/api/auth/recuperaciones/${encodeURIComponent(token)}`);
+}
+
+// Recuperación — paso 3: guardar la nueva contraseña (el enlace queda usado).
+export async function recuperarClave(token, nueva) {
   if (!claveValida(nueva)) {
-    throw new Error('La nueva contraseña requiere 8 caracteres, una mayúscula y un número.');
+    throw new Error(
+      'La nueva contraseña requiere 8 caracteres, una mayúscula y un número.',
+    );
   }
-  return true;
+  return await apiFetch(`/api/auth/recuperaciones/${encodeURIComponent(token)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ clave: nueva }),
+  });
+}
+
+// Catálogos que usa la cuenta (carreras y puntos de encuentro) desde GET /api/catalogos
+export async function obtenerCatalogoCuenta() {
+  const catalogos = await apiFetch('/api/catalogos');
+  return {
+    carreras: catalogos.carreras || [],
+    puntosEncuentro: catalogos.puntosEncuentro || [],
+  };
 }
 
 export function usuarios() {
@@ -110,12 +141,35 @@ export function usuarios() {
 
 export function guardarUsuarios() {}
 
-// Consulta de perfil público de un vendedor
-export async function perfilPublico(correo) {
+// Perfiles públicos que llegan del backend (ofertas, acuerdos y avisos).
+// Ya no hay nombres escritos a mano: todo viene del API.
+const perfilesEnCache = {};
+
+export function guardarPerfil(perfil) {
+  if (perfil?.correo) perfilesEnCache[perfil.correo] = perfil;
+}
+
+function nombreDesdeCorreo(correo) {
+  // "diego.salazar@..." → { nombres: "Diego", apellidos: "Salazar" }
+  const partes = correo
+    .split('@')[0]
+    .split('.')
+    .map((parte) => parte.charAt(0).toUpperCase() + parte.slice(1));
+  return { nombres: partes[0] || correo, apellidos: partes.slice(1).join(' ') };
+}
+
+export function perfilPublico(correo) {
   if (!correo) return null;
   const activo = usuarioActivo();
   if (activo && activo.correo === correo) return activo;
-  return { correo, nombres: 'Estudiante', apellidos: 'ULima', carrera: 'Sistemas', ciclo: '5' };
+  return (
+    perfilesEnCache[correo] || {
+      correo,
+      ...nombreDesdeCorreo(correo),
+      carrera: '',
+      ciclo: '',
+    }
+  );
 }
 
 export { suscribirSesion };

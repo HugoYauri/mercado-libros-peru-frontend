@@ -20,7 +20,7 @@ export default function VistaPreviaAviso({ titulo, precio, condicion, curso, fot
         )}
         <div className="hu2-tarjeta-texto">
           <h3>{titulo || 'Título del aviso'}</h3>
-          <p className="hu2-precio">{dinero(precio || 0)}</p>
+          <p className="hu2-precio">{precio !== '' && Number.isFinite(Number(precio)) && Number(precio) >= 0 ? dinero(precio) : 'Precio por definir'}</p>
           <div className="hu2-metadatos">
             <span>{condicion}</span>
             {curso && <span>{curso}</span>}

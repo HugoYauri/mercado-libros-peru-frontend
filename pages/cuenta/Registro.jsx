@@ -3,7 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { claveValida, registrarUsuario } from '../../assets/js/compartido/sesion.js';
 import { Modal } from '../compartido/Marco.jsx';
 import MarcoCuenta from './MarcoCuenta.jsx';
-import { AvisoCuenta, CampoClave, CuentaCreada, carreras } from './ComponentesCuenta.jsx';
+import {
+  AvisoCuenta,
+  CampoClave,
+  CuentaCreada,
+  useCatalogoCuenta,
+} from './ComponentesCuenta.jsx';
 
 export default function Registro() {
   const [datos, setDatos] = useState({
@@ -22,6 +27,11 @@ export default function Registro() {
   const [error, setError] = useState('');
   const [creada, setCreada] = useState(false);
   const navigate = useNavigate();
+  const {
+    carreras,
+    cargando: cargandoCarreras,
+    error: errorCatalogo,
+  } = useCatalogoCuenta();
 
   const errores = {};
   if (!datos.nombres.trim()) errores.nombres = 'Completa tus nombres.';
@@ -197,11 +207,18 @@ export default function Registro() {
               aria-invalid={!!errorCampo('carrera')}
               aria-describedby={errorCampo('carrera') ? 'error-carrera' : undefined}
             >
-              <option value="">Selecciona tu carrera</option>
+              <option value="">
+                {cargandoCarreras ? 'Cargando carreras…' : 'Selecciona tu carrera'}
+              </option>
               {carreras.map((carrera) => (
                 <option key={carrera}>{carrera}</option>
               ))}
             </select>
+            {errorCatalogo && (
+              <p className="hu1-error-campo">
+                No se pudieron cargar las carreras: {errorCatalogo}
+              </p>
+            )}
             {errorCampo('carrera') && (
               <p
                 id="error-carrera"

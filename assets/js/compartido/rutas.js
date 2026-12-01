@@ -1,4 +1,4 @@
-// Los marcadores antiguos también abren las nuevas direcciones.
+// Restaura rutas directas desde 404.html en GitHub Pages y compatibilidad de marcadores.
 const rutasAnteriores = {
   Landing: '/',
   IniciarSesion: '/ingresar',
@@ -18,12 +18,20 @@ const rutasAnteriores = {
 };
 
 export function limpiarDireccionAnterior() {
+  const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+  const parametros = new URLSearchParams(location.search);
+  const rutaRedirigida = parametros.get('__ruta');
+  if (rutaRedirigida) {
+    history.replaceState(null, '', base + rutaRedirigida);
+    return;
+  }
+
   const nombre = location.pathname
     .split('/')
     .pop()
     .replace(/\.html$/i, '');
   const nuevaRuta = rutasAnteriores[nombre];
   if (nuevaRuta) {
-    history.replaceState(null, '', nuevaRuta + location.search + location.hash);
+    history.replaceState(null, '', base + nuevaRuta + location.search + location.hash);
   }
 }

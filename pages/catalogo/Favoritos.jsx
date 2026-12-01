@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  avisos,
-  favoritos,
+  avisosFavoritos,
+  cargarFavoritos,
   alternarFavorito,
 } from '../../assets/js/compartido/storage.js';
 import Marco from '../compartido/Marco.jsx';
@@ -19,14 +19,36 @@ function fechaPublicacion(fecha) {
 }
 
 export default function Favoritos() {
-  const [ids, setIds] = useState(favoritos);
+  const [lista, setLista] = useState(avisosFavoritos);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState('');
   const [orden, setOrden] = useState('recientes');
-  const porId = new Map(avisos().map((aviso) => [aviso.id, aviso]));
-  const guardados = ids
-    .map((id) => porId.get(id))
-    .filter(
-      (aviso) => aviso && ['Publicado', 'Vendido', 'Reservado'].includes(aviso.status),
-    );
+
+  useEffect(() => {
+    let vigente = true;
+    async function cargar() {
+      setCargando(true);
+      try {
+        const datos = await cargarFavoritos();
+        if (vigente) {
+          setLista(datos.avisos);
+          setError('');
+        }
+      } catch (problema) {
+        if (vigente) setError(problema.message);
+      } finally {
+        if (vigente) setCargando(false);
+      }
+    }
+    cargar();
+    return () => {
+      vigente = false;
+    };
+  }, []);
+
+  const guardados = [...lista].filter((aviso) =>
+    ['Publicado', 'Vendido', 'Reservado'].includes(aviso.status),
+  );
 
   if (orden === 'menor') guardados.sort((a, b) => a.price - b.price);
   if (orden === 'mayor') guardados.sort((a, b) => b.price - a.price);
@@ -35,9 +57,13 @@ export default function Favoritos() {
 
   const vendidos = guardados.filter((aviso) => aviso.status === 'Vendido').length;
 
-  function quitar(id) {
-    alternarFavorito(id);
-    setIds(favoritos());
+  async function quitar(id) {
+    try {
+      await alternarFavorito(id);
+      setLista(avisosFavoritos());
+    } catch (problema) {
+      setError(problema.message);
+    }
   }
 
   return (
@@ -50,7 +76,8 @@ export default function Favoritos() {
           <h1>Favoritos</h1>
           <p>
             {guardados.length} avisos guardados
-            {vendidos > 0 && ` · ${vendidos} ${vendidos === 1 ? 'ya se vendió' : 'ya se vendieron'}`}
+            {vendidos > 0 &&
+              ` · ${vendidos} ${vendidos === 1 ? 'ya se vendió' : 'ya se vendieron'}`}
           </p>
         </div>
         {guardados.length > 0 && (
@@ -68,27 +95,36 @@ export default function Favoritos() {
         )}
       </div>
 
-      {guardados.length > 0 ? (
-        <>
-          <div className="hu3-rejilla-productos hu3-rejilla-favoritos">
-            {guardados.map((aviso) => (
-              <TarjetaAviso
-                key={aviso.id}
-                aviso={aviso}
-                variant="hu3"
+      {error && (
+        <p
+          className="hu3-mensaje-error"
+          role="alert"
+        >
+          No se pudieron cargar tus favoritos: {error}
+        </p>
+      )}
+
+      {cargando ? (
+        <p role="status">Cargando tus favoritos…</p>
+      ) : guardados.length > 0 ? (
+        <div className="hu3-rejilla-productos hu3-rejilla-favoritos">
+          {guardados.map((aviso) => (
+            <TarjetaAviso
+              key={aviso.id}
+              aviso={aviso}
+              variant="hu3"
+            >
+              <button
+                type="button"
+                className="hu3-corazon hu3-corazon-activo"
+                aria-label="Quitar de favoritos"
+                onClick={() => quitar(aviso.id)}
               >
-                <button
-                  type="button"
-                  className="hu3-corazon hu3-corazon-activo"
-                  aria-label="Quitar de favoritos"
-                  onClick={() => quitar(aviso.id)}
-                >
-                  ♥
-                </button>
-              </TarjetaAviso>
-            ))}
-          </div>
-        </>
+                ♥
+              </button>
+            </TarjetaAviso>
+          ))}
+        </div>
       ) : (
         <section className="hu3-favoritos-vacio hu3-favoritos-vacio-total">
           <span
@@ -98,7 +134,10 @@ export default function Favoritos() {
             ♥
           </span>
           <h2>Aún no tienes favoritos</h2>
-          <p>Toca el corazón en cualquier aviso para guardarlo y volver a él cuando quieras ofertar.</p>
+          <p>
+            Toca el corazón en cualquier aviso para guardarlo y volver a él cuando quieras
+            ofertar.
+          </p>
           <a
             className="hu3-boton"
             href="/catalogo"

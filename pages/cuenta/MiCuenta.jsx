@@ -5,11 +5,13 @@ import {
   guardarUsuario,
   cambiarClave,
   cerrarSesion,
+  refrescarSesion,
   suscribirSesion,
 } from '../../assets/js/compartido/sesion.js';
-import { apiFetch } from '../../assets/js/compartido/api.js';
+import { misAvisos } from '../../assets/js/compartido/storage.js';
+import { leerAcuerdos } from '../../assets/js/hu5/acuerdos.js';
 import MarcoCuenta from './MarcoCuenta.jsx';
-import { AvisoCuenta, CampoClave, carreras } from './ComponentesCuenta.jsx';
+import { AvisoCuenta, CampoClave, useCatalogoCuenta } from './ComponentesCuenta.jsx';
 
 export default function MiCuenta() {
   const [usuario, setUsuario] = useState(usuarioActivo);
@@ -17,53 +19,63 @@ export default function MiCuenta() {
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [cambiandoClave, setCambiandoClave] = useState(false);
-  const [metricas, setMetricas] = useState({ publicaciones: 0, acuerdos: 0, entregas: 0 });
-  const [puntos, setPuntos] = useState([]);
+  const [metricas, setMetricas] = useState({
+    publicaciones: 0,
+    acuerdos: 0,
+    entregas: 0,
+  });
+  const [guardandoPunto, setGuardandoPunto] = useState('');
+  const { carreras, puntosEncuentro: puntos } = useCatalogoCuenta();
   const navigate = useNavigate();
+  const correo = usuario?.correo;
 
   useEffect(() => {
     return suscribirSesion((nuevo) => setUsuario(nuevo));
   }, []);
 
-  // Cargar datos dinámicos desde la API (puntos de campus y actividad del usuario)
+  // Al entrar, se vuelve a leer la cuenta desde la BD (GET /api/auth/perfil).
+  // Si el token venció, apiFetch cierra la sesión y la ruta privada redirige.
+  useEffect(() => {
+    refrescarSesion().catch(() => {});
+  }, []);
+
+  // Actividad del usuario desde la API (avisos y acuerdos)
   useEffect(() => {
     let activo = true;
 
     async function cargarDatos() {
       try {
-        const [catData, avisosData, acuerdosData] = await Promise.all([
-          apiFetch('/api/catalogos').catch(() => ({ puntosEncuentro: [] })),
-          apiFetch('/api/avisos/mis').catch(() => []),
-          apiFetch('/api/acuerdos').catch(() => [])
+        const [avisosData, acuerdosData] = await Promise.all([
+          misAvisos().catch(() => []),
+          leerAcuerdos().catch(() => []),
         ]);
 
         if (!activo) return;
-        if (catData?.puntosEncuentro) {
-          setPuntos(catData.puntosEncuentro);
-        }
 
-        const misAvisos = Array.isArray(avisosData) ? avisosData : [];
+        const propios = Array.isArray(avisosData) ? avisosData : [];
         const misAcuerdos = Array.isArray(acuerdosData) ? acuerdosData : [];
         const cerrados = misAcuerdos.filter((a) => a.estado === 'Cerrado');
         const entregasMias = misAcuerdos.filter((a) =>
-          a.confirmaciones?.includes(usuario?.correo)
+          a.confirmaciones?.includes(correo),
         );
 
         setMetricas({
-          publicaciones: misAvisos.filter((a) => a.status === 'Publicado').length,
+          publicaciones: propios.filter((a) => a.status === 'Publicado').length,
           acuerdos: cerrados.length,
-          entregas: entregasMias.length
+          entregas: entregasMias.length,
         });
       } catch (err) {
         console.error('Error cargando actividad:', err);
       }
     }
 
-    if (usuario) {
+    if (correo) {
       cargarDatos();
     }
-    return () => { activo = false; };
-  }, [usuario]);
+    return () => {
+      activo = false;
+    };
+  }, [correo]);
 
   if (!usuario) {
     return (
@@ -114,6 +126,34 @@ export default function MiCuenta() {
     }
   }
 
+  // Guarda el punto de encuentro preferido; un segundo clic lo quita.
+  async function elegirPunto(punto) {
+    const nuevo = usuario.puntoPreferido === punto ? '' : punto;
+    setGuardandoPunto(punto);
+    setError('');
+    setMensaje('');
+    try {
+      const actualizado = await guardarUsuario({
+        nombres: usuario.nombres,
+        apellidos: usuario.apellidos,
+        telefono: usuario.telefono,
+        puntoPreferido: nuevo,
+      });
+      setUsuario(actualizado);
+      setMensaje(
+        nuevo
+          ? `Punto preferido: ${nuevo}.`
+          : 'Se quitó tu punto de encuentro preferido.',
+      );
+    } catch (problema) {
+      setError(problema.message);
+    } finally {
+      setGuardandoPunto('');
+    }
+  }
+
+  // Igual que el botón "Salir" del encabezado: recarga la app en "/" para que
+  // no quede en memoria ningún dato de la cuenta que cerró sesión.
   function salir() {
     cerrarSesion();
     navigate('/');
@@ -135,7 +175,7 @@ export default function MiCuenta() {
           <form
             className="hu1-formulario"
             onSubmit={guardar}
-            key={JSON.stringify(usuario)}
+            key={JSON.stringify(usuario) + carreras.length}
             aria-busy={guardando}
           >
             <div className="hu1-campo">
@@ -178,6 +218,8 @@ export default function MiCuenta() {
                 inputMode="numeric"
                 autoComplete="tel-national"
                 maxLength={9}
+                pattern="9[0-9]{8}"
+                title="9 dígitos, empezando con 9"
                 defaultValue={usuario.telefono}
               />
               <p className="hu1-ayuda">
@@ -268,20 +310,31 @@ export default function MiCuenta() {
             </button>
           </form>
           <div className="hu1-preferencias">
-            <h2>Puntos de encuentro (Campus)</h2>
+            <h2>Punto de encuentro preferido</h2>
             <p className="hu1-ayuda">
-              Obtenidos dinámicamente desde el backend.
+              {usuario.puntoPreferido
+                ? `Actual: ${usuario.puntoPreferido}. Toca otro para cambiarlo o el mismo para quitarlo.`
+                : 'Elige dónde prefieres entregar o recibir dentro del campus.'}
             </p>
-            <div className="hu1-puntos">
+            <div
+              className="hu1-puntos"
+              role="group"
+              aria-label="Punto de encuentro preferido"
+            >
               {puntos.map((punto) => (
                 <button
                   key={punto}
                   type="button"
-                  disabled
+                  aria-pressed={usuario.puntoPreferido === punto}
+                  disabled={!!guardandoPunto}
+                  onClick={() => elegirPunto(punto)}
                 >
-                  {punto}
+                  {guardandoPunto === punto ? 'Guardando…' : punto}
                 </button>
               ))}
+              {!puntos.length && (
+                <p className="hu1-ayuda">No hay puntos de encuentro registrados.</p>
+              )}
             </div>
           </div>
         </section>
@@ -296,7 +349,8 @@ export default function MiCuenta() {
             </div>
             <h3>{nombre}</h3>
             <p>
-              {usuario.rol === 'administrador' ? 'Cuenta Administrador' : 'Estudiante'} · {metricas.acuerdos} acuerdos cerrados
+              {usuario.rol === 'administrador' ? 'Cuenta Administrador' : 'Estudiante'} ·{' '}
+              {metricas.acuerdos} acuerdos cerrados
             </p>
           </section>
           <section className="hu1-panel hu1-actividad">
@@ -334,18 +388,12 @@ export default function MiCuenta() {
               >
                 Acuerdos
               </a>
-              <a
-                className="hu1-enlace"
-                href="/calificaciones"
-              >
-                Calificaciones
-              </a>
             </div>
           </section>
           <section className="hu1-panel hu1-cerrar-sesion">
             <div>
               <h2>Cerrar sesión</h2>
-              <p>Limpiar sesión de memoria</p>
+              <p>Cerrar la sesión de esta pestaña</p>
             </div>
             <button onClick={salir}>Salir</button>
           </section>

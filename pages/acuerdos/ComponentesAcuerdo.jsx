@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { listarFotos } from '../../assets/js/compartido/storage.js';
 import { perfilPublico } from '../../assets/js/compartido/sesion.js';
-import { reputacion } from '../../assets/js/hu6/reputacion.js';
 import { dinero } from '../compartido/Marco.jsx';
 
 // Estas funciones solo preparan textos. Nunca cambian los estados guardados.
@@ -11,8 +10,7 @@ export function nombrePersona(correo) {
 }
 
 export function referenciaAcuerdo(id) {
-  if (id.startsWith('demo-acuerdo-')) return id.replace('demo-acuerdo-', 'DEMO-');
-  return id.slice(0, 8).toUpperCase();
+  return `ACU-${String(id).padStart(4, '0')}`;
 }
 
 export function fechaEncuentro(valor) {
@@ -89,6 +87,10 @@ export function FotoAcuerdo({ aviso, titulo }) {
       className="hu5-foto"
       src={foto}
       alt={titulo}
+      onError={(evento) => {
+        evento.currentTarget.onerror = null; // evita que se repita sin fin
+        setFoto('/imagenes/libro.svg');
+      }}
     />
   ) : (
     <div
@@ -107,8 +109,7 @@ export function PersonaAcuerdo({
   mostrarCarrera = false,
 }) {
   const persona = perfilPublico(correo);
-  const valoracion = reputacion(correo);
-  const iniciales = persona ? persona.nombres[0] + persona.apellidos[0] : '?';
+  const iniciales = persona ? (persona.nombres[0] || '') + (persona.apellidos[0] || '') : '?';
 
   return (
     <div className="hu5-persona-bloque">
@@ -126,10 +127,7 @@ export function PersonaAcuerdo({
             {propia ? ' (tú)' : ''}
           </p>
           <p className="hu5-texto-secundario">
-            {mostrarCarrera && persona?.carrera ? `${persona.carrera} · ` : ''}
-            {valoracion.recibidas.length
-              ? `${valoracion.promedio.toFixed(1)} ★`
-              : 'Sin calificaciones'}
+            {(mostrarCarrera && persona?.carrera) || persona?.carrera || 'Estudiante ULima'}
             {mostrarTelefono && persona?.telefono ? ` · ${persona.telefono}` : ''}
           </p>
         </div>

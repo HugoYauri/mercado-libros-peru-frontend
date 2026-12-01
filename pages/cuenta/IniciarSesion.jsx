@@ -16,9 +16,9 @@ export default function IniciarSesion() {
     setError('');
     setIngresando(true);
     try {
-      const usuario = await iniciarSesion(datos.get('correo'), datos.get('clave'));
+      await iniciarSesion(datos.get('correo'), datos.get('clave'));
       const destino = new URLSearchParams(location.search).get('returnTo');
-      let ruta = usuario.rol === 'administrador' ? '/administracion' : '/mi-cuenta';
+      let ruta = '/mi-cuenta';
       if (destino && destino.startsWith('/') && !destino.startsWith('//')) {
         ruta = destino;
       }
@@ -81,7 +81,7 @@ export default function IniciarSesion() {
                 disabled={ingresando}
               />
               <div className="hu1-login-opciones">
-                <span className="hu1-ayuda">Sesión con API (JWT en memoria)</span>
+                <span className="hu1-ayuda">Sesión activa hasta cerrar la pestaña</span>
                 <a
                   className="hu1-enlace"
                   href="/recuperar-contrasena"
@@ -109,7 +109,7 @@ export default function IniciarSesion() {
               <summary>Cuentas reales para probar el avance</summary>
               <p>Rosa: rosa.quispe@aloe.ulima.edu.pe / Rosa2026!</p>
               <p>Diego: diego.salazar@aloe.ulima.edu.pe / Diego2026!</p>
-              <p>Administración: admin@aloe.ulima.edu.pe / Admin2026!</p>
+              <p>Luis: demo@aloe.ulima.edu.pe / Demo2026!</p>
               <p>Autenticadas contra PostgreSQL vía Node + Express API.</p>
             </details>
           </div>

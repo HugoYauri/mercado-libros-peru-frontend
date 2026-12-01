@@ -8,14 +8,6 @@ export default function FotografiasAviso() {
         <>
           <section className="hu2-panel">
             <h2 className="hu2-etiqueta">Orden de las fotografías</h2>
-            <div
-              className="hu2-ejemplo-orden"
-              aria-hidden="true"
-            >
-              <span className="hu2-sin-foto" />
-              <span className="hu2-indicador-orden" />
-              <span className="hu2-sin-foto" />
-            </div>
             <p className="hu2-ayuda">
               Arrastra las miniaturas para cambiar su posición. También puedes usar los
               botones de cada fotografía.

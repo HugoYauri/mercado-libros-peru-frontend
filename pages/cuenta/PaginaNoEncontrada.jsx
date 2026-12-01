@@ -1,9 +1,11 @@
+import { useNavigate } from 'react-router-dom';
 import MarcoCuenta from './MarcoCuenta.jsx';
 
 export default function PaginaNoEncontrada() {
+  const navigate = useNavigate();
   function volver() {
     if (window.history.length > 1) window.history.back();
-    else window.location.assign('/');
+    else navigate('/');
   }
   return (
     <MarcoCuenta clase="hu1-estado-pagina">

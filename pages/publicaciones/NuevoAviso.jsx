@@ -1,16 +1,13 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  guardarAviso,
+  crearAviso, editarAviso, misAvisos, obtenerCatalogos,
   obtenerAviso,
-  guardarFotos,
-  listarFotos,
+
 } from '../../assets/js/compartido/storage.js';
 import { usuarioActivo } from '../../assets/js/compartido/sesion.js';
 import {
-  categorias,
-  condiciones,
-  exigirPropietario,
+
   validarFotos,
   validarPublicacion,
 } from '../../assets/js/hu2/publicaciones.js';
@@ -61,17 +58,20 @@ function obtenerEstadoSeleccionado(event, soloFotos, aviso) {
 }
 
 export default function NuevoAviso({ soloFotos = false, panelFotografias }) {
+  const navigate = useNavigate();
   const [parametros] = useSearchParams();
   const id = parametros.get('id');
-  const existente = id ? obtenerAviso(id) : null;
+  const [existente, setExistente] = useState(null);
+  const [categorias,setCategorias]=useState([]);
+  const [condiciones,setCondiciones]=useState([]);
   const usuario = usuarioActivo();
   const [archivos, setArchivos] = useState([]);
   const [urls, setUrls] = useState([]);
   const [errores, setErrores] = useState([]);
-  const [cargando, setCargando] = useState(Boolean(id));
+  const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [errorCarga, setErrorCarga] = useState(false);
-  const [quitarPortada, setQuitarPortada] = useState(false);
+
   const [vista, setVista] = useState({
     title: existente?.title || '',
     price: existente?.price || '',
@@ -81,39 +81,26 @@ export default function NuevoAviso({ soloFotos = false, panelFotografias }) {
   });
   const propietario = !id || existente?.owner === usuario?.correo;
   const editable = puedeEditarAviso(id, existente, usuario?.correo);
-  const imagen = !quitarPortada ? existente?.imagen || '' : '';
+  const imagen = '';
   const bloqueado = cargando || guardando || errorCarga;
 
-  // Al editar, carga las fotos que ya estaban guardadas para este aviso.
   useEffect(() => {
-    let vigente = true;
-    if (id && propietario) {
-      listarFotos(id)
-        .then((fotos) => {
-          if (vigente) setArchivos(fotos);
-        })
-        .catch(() => {
-          if (vigente) {
-            setErrorCarga(true);
-            setErrores([
-              'No se pudieron cargar las fotografías. Recarga antes de guardar.',
-            ]);
-          }
-        })
-        .finally(() => {
-          if (vigente) setCargando(false);
-        });
-    } else setCargando(false);
-    return () => {
-      vigente = false;
-    };
-  }, [id, propietario]);
+    let vigente=true;
+    Promise.all([obtenerCatalogos(), id ? misAvisos() : Promise.resolve([])]).then(([cat, propios])=>{
+      if(!vigente)return;
+      setCategorias(cat.categorias);setCondiciones(cat.condiciones);
+      const a=propios.find(x=>String(x.id)===id);
+      setExistente(a||null);setArchivos(a?.fotos||[]);
+      setVista({title:a?.title||'',price:a?.price||'',course:a?.course||'',condition:a?.condition||cat.condiciones[0],acceptsOffers:a?.acceptsOffers!==false});
+    }).catch(e=>{if(vigente){setErrorCarga(true);setErrores([e.message]);}}).finally(()=>{if(vigente)setCargando(false)});
+    return ()=>{vigente=false};
+  },[id]);
 
   // Crea direcciones temporales para mostrar las fotos y las libera al cambiar la lista.
   useEffect(() => {
-    const nuevas = archivos.map((archivo) => URL.createObjectURL(archivo));
+    const nuevas = archivos.map((archivo) => typeof archivo === 'string' ? archivo : URL.createObjectURL(archivo));
     setUrls(nuevas);
-    return () => nuevas.forEach((url) => URL.revokeObjectURL(url));
+    return () => nuevas.filter(url=>url.startsWith('blob:')).forEach((url) => URL.revokeObjectURL(url));
   }, [archivos]);
 
   function errorCampo(campo) {
@@ -135,9 +122,9 @@ export default function NuevoAviso({ soloFotos = false, panelFotografias }) {
     if (bloqueado || nuevosArchivos.length === 0) return;
     const nuevos = [...archivos, ...nuevosArchivos];
     try {
-      validarFotos(nuevos);
-      if (nuevos.length + (imagen ? 1 : 0) > 6) {
-        throw new Error('El máximo es 6 fotografías, incluida la portada de ejemplo.');
+      validarFotos(nuevos.filter(a=>typeof a!=='string'));
+      if (nuevos.length > 6) {
+        throw new Error('Puedes agregar hasta 6 fotografías.');
       }
       setArchivos(nuevos);
       setErrores([]);
@@ -161,44 +148,27 @@ export default function NuevoAviso({ soloFotos = false, panelFotografias }) {
       ? { ...existente, acceptsOffers: existente.acceptsOffers !== false }
       : leerDatosFormulario(event.currentTarget);
     const estado = obtenerEstadoSeleccionado(event, soloFotos, existente);
-    const cantidad = archivos.length + (imagen ? 1 : 0);
-    const problemas = validarPublicacion(datos, estado, cantidad);
+    const cantidad = archivos.length;
+    const problemas = validarPublicacion(datos, estado, cantidad, categorias, condiciones);
     if (problemas.length) {
       setErrores(problemas);
       return;
     }
     setGuardando(true);
     try {
-      if (id) {
-        const actual = exigirPropietario(id);
-        if (['Reservado', 'Vendido', 'Retirado', 'Eliminado'].includes(actual.status)) {
-          throw new Error('El aviso cambió de estado. Recarga la página.');
-        }
-      }
-      const avisoId = id || crypto.randomUUID();
-      validarFotos(archivos);
-      await guardarFotos(avisoId, archivos);
-      guardarAviso({
-        ...existente,
-        ...datos,
-        id: avisoId,
-        owner: usuarioActivo().correo,
-        title: datos.title.trim(),
-        description: datos.description.trim(),
-        course: datos.course.trim(),
-        price: Number(datos.price),
-        minimum: datos.acceptsOffers ? Number(datos.minimum) : Number(datos.price),
-        status: estado,
-        imagen,
-        published: existente?.published || new Date().toISOString(),
-      });
-      location.assign('/mis-publicaciones');
+      validarFotos(archivos.filter(a=>typeof a!=='string'));
+      const nuevas=await Promise.all(archivos.map(archivo=>typeof archivo==='string'?archivo:new Promise((resolve,reject)=>{const lector=new FileReader();lector.onload=()=>resolve(lector.result);lector.onerror=reject;lector.readAsDataURL(archivo)})));
+      const payload={...datos,status:estado,fotos:nuevas};
+      if(id) await editarAviso(id,payload); else await crearAviso(payload);
+      navigate('/mis-publicaciones');
     } catch (problema) {
       setErrores([problema.message]);
       setGuardando(false);
     }
   }
 
+  if (cargando) return <Marco publicaciones titulo="Cargando publicación…"><p>Cargando los datos de la publicación…</p></Marco>;
+  if (errorCarga) return <Marco publicaciones titulo="No se pudieron cargar los datos"><p className="hu2-alerta hu2-alerta-error" role="alert">{errores.join(". ")}</p><button className="hu2-boton" type="button" onClick={() => location.reload()}>Reintentar</button></Marco>;
   if (!editable || (soloFotos && !existente)) {
     return (
       <Marco
@@ -230,7 +200,7 @@ export default function NuevoAviso({ soloFotos = false, panelFotografias }) {
       quitar={(indice) =>
         setArchivos(archivos.filter((_, posicion) => posicion !== indice))
       }
-      quitarPortada={() => setQuitarPortada(true)}
+
       mover={mover}
     />
   );

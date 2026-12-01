@@ -1,0 +1,167 @@
+/* Ajustes compartidos de contención. No ocultan el desbordamiento de la página. */
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-width: 0; }
+#root, .neg-app, .neg-cabecera, .neg-contenido, .neg-pie { min-width: 0; max-width: 100%; }
+.neg-app :where(section, article, aside, fieldset, form, label, figure),
+.neg-modal :where(section, article, aside, fieldset, form, label, figure) { min-width: 0; }
+.neg-app :where(img, video, canvas), .neg-modal :where(img, video, canvas) { max-width: 100%; }
+.neg-app :where(h1,h2,h3,p,a,dd,td), .neg-modal :where(h1,h2,h3,p,a,dd,td) { overflow-wrap: anywhere; }
+.neg-app :where(input,select,textarea), .neg-modal :where(input,select,textarea) { min-width: 0; max-width: 100%; }
+.neg-app :where(button), .neg-modal :where(button) { max-width: 100%; }
+.neg-app .neg-barra, .neg-app .neg-navegacion { min-width: 0; }
+.neg-app .neg-barra > form { max-width: 100%; }
+.neg-modal { max-width: calc(100% - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; }
+.neg-app .galeria-fotos figure { max-width: 100%; margin: 0; }
+.neg-app .galeria-fotos img { display: block; object-fit: contain; }
+.hu3-app .hu3-tarjeta-aviso img.portada-aviso, .hu3-app .hu3-miniaturas img { object-fit: contain; }
+.hu3-app .hu3-galeria-principal img { height: auto; max-height: 420px; }
+@media (max-width: 600px) {
+  .neg-app .neg-barra { flex-wrap: wrap; gap: 12px; padding-inline: 12px; }
+  .neg-app .neg-barra > form { flex: 1 1 100%; min-width: 0; margin: 0; }
+  .neg-app .neg-navegacion { max-width: 100%; overflow-x: auto; flex-wrap: nowrap; padding-inline: 12px; }
+  .neg-app .neg-navegacion > a { flex-shrink: 0; }
+  .neg-app .neg-fila > *, .neg-modal .neg-fila > * { min-width: 0; max-width: 100%; }
+}
+/* HU2: todos los paneles, no solo la galería. */
+.hu2-app .hu2-formulario > *, .hu2-app .hu2-fotos-distribucion > *,
+.hu2-app .hu2-campos-dos > *, .hu2-app .hu2-panel > * { min-width: 0; max-width: 100%; }
+.hu2-app .hu2-campos-dos { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.hu2-app .hu2-minimo .hu2-monto { min-width: 0; width: min(100%, 220px); }
+.hu2-app .hu2-panel-fotos, .hu2-app .hu2-editor-fotos { min-height: 0; }
+.hu2-app .hu2-tarjeta-previa > img { display: block; width: 100%; height: auto; aspect-ratio: 1.55; object-fit: contain; background: #fdfaf7; }
+.hu2-app .hu2-tabla-contenedor { max-width: 100%; min-width: 0; overflow-x: auto; }
+.hu2-app .hu2-tabla td { overflow-wrap: anywhere; }
+.hu2-app .hu2-titulo-fila, .hu2-app .hu2-pie-interior, .hu2-app .hu2-fotos-acciones { flex-wrap: wrap; }
+.hu2-app .hu2-galeria .hu2-miniaturas { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; align-items: start; }
+.hu2-app .hu2-galeria .hu2-foto, .hu2-app .hu2-galeria .hu2-agregar-foto { position: relative; width: 100%; min-width: 0; height: auto; min-height: 0; aspect-ratio: 1; overflow: hidden; }
+.hu2-app .hu2-galeria .hu2-foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.hu2-app .hu2-galeria .hu2-agregar-foto { background: var(--hu2-suave); }
+.hu2-app .hu2-galeria .hu2-insignia-principal { top: auto; bottom: 6px; left: 6px; }
+.hu2-app .hu2-galeria .hu2-foto-herramientas { flex-wrap: wrap; }
+@media (max-width: 700px) {
+  .hu2-app .hu2-campos-dos { grid-template-columns: minmax(0,1fr); }
+  .hu2-app .hu2-cuenta { white-space: normal; flex-wrap: wrap; }
+  .hu2-app .hu2-menu-cuenta summary { white-space: normal; }
+  .hu2-app .hu2-panel { padding: 12px; }
+  .hu2-app .hu2-fotos-acciones { gap: 12px; }
+}
+
+/* Acabado visual compartido: colores originales, espaciado y bordes consistentes. */
+.neg-app .neg-tarjeta, .hu1-panel, .hu2-panel, .hu3-panel,
+.hu4-panel, .hu5-panel, .hu3-tarjeta-aviso {
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(42, 33, 28, .06);
+  min-width: 0;
+}
+.neg-app .neg-cabecera { border-bottom: 1px solid #e8dfd8; }
+.neg-app .neg-boton:hover:not(:disabled) { background: #a94724; border-color: #a94724; }
+.neg-app .neg-secundario:hover:not(:disabled) { background: #fbebe3; }
+.neg-app input:not([type=checkbox]):not([type=radio]):not([type=file]),
+.neg-app select, .neg-app textarea { max-width: 100%; }
+.neg-app input:focus, .neg-app select:focus, .neg-app textarea:focus {
+  border-color: #c1562e;
+}
+.neg-app input[type=checkbox], .neg-app input[type=radio],
+.neg-modal input[type=checkbox], .neg-modal input[type=radio] {
+  width: 16px; height: 16px; flex-shrink: 0; accent-color: #c1562e;
+}
+.neg-app .neg-acciones > *, .neg-modal .neg-acciones > * { white-space: normal; text-align: center; }
+.neg-app .neg-estado { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+.hu1-barra-publica > *, .hu1-acceso-publico > *, .hu1-formulario > *,
+.hu3-rejilla-productos > *, .hu4-panel > *, .hu5-panel > *,
+.rejilla-dos > *, .rejilla-tres > *, .rejilla-productos > * { min-width: 0; }
+.hu1-acceso-publico { flex-wrap: wrap; }
+.hu3-app .hu3-tarjeta-aviso .portada-aviso {
+  height: auto; aspect-ratio: 4 / 3; object-fit: contain; background: #f7eee8;
+}
+.hu3-app .hu3-tarjeta-datos { padding: 12px; }
+.hu3-app .hu3-tarjeta-datos h2 { font-size: 14px; line-height: 20px; min-height: 40px; }
+.hu3-app .hu3-tarjeta-aviso { height: 100%; }
+.hu3-app .hu3-tarjeta-acciones { margin-top: auto; flex-wrap: wrap; }
+.hu2-app .hu2-panel { padding: 18px; }
+.hu2-app .hu2-panel > h2 { margin-bottom: 14px; }
+.hu2-app .hu2-galeria .hu2-miniaturas { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.hu2-app .hu2-galeria-compacta .hu2-miniaturas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hu2-app .hu2-galeria .hu2-foto { background: #f7eee8; }
+.hu2-app .hu2-galeria .hu2-quitar-foto { z-index: 1; box-shadow: 0 1px 4px #2a211c25; }
+.hu2-app .hu2-galeria .hu2-foto-herramientas { gap: 4px; }
+.hu2-app .hu2-galeria .hu2-foto-herramientas button { border: 1px solid #e8dfd8; font-size: 11px; line-height: 15px; }
+.hu2-app .hu2-galeria .hu2-insignia-principal { font-size: 11px; padding: 3px 7px; }
+.hu2-app .hu2-galeria .hu2-agregar-foto:hover:not(:disabled) { background: #f5ded0; }
+.hu2-app .hu2-galeria .hu2-agregar-foto { font-size: 13px; line-height: 18px; }
+.hu2-app .hu2-galeria .hu2-foto-destino { border: 2px dashed #c1562e; }
+@media (max-width: 1100px) {
+  .hu2-app .hu2-galeria .hu2-miniaturas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .neg-app .neg-tarjeta, .hu1-panel, .hu2-app .hu2-panel, .hu3-panel, .hu4-panel, .hu5-panel { padding: 16px; }
+  .neg-modal { padding: 16px; }
+  .hu1-acceso-publico { margin-left: 0; }
+  .neg-app .neg-barra > form { min-width: 0; }
+  .neg-app .neg-navegacion { gap: 12px; }
+  .neg-app .neg-contenido { padding-inline: 16px; }
+  .hu2-app .neg-contenido { padding-inline: 0; }
+  .neg-app .barra-metrica { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; }
+}
+/* Mantener ocultos los controles que tienen una representación visual propia. */
+.hu2-app .hu2-interruptor input, .hu2-app .hu2-condiciones input { height: 1px; }
+.hu2-app .hu2-panel-fotos, .hu2-app .hu2-editor-fotos { min-height: 0; }
+@media (max-width: 360px) {
+  .hu2-app .hu2-galeria .hu2-miniaturas { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Revisión final: la navegación y los paneles conservan el mismo diseño en todas las HU. */
+.neg-app .neg-barra { flex-wrap: wrap; gap: 16px; }
+.neg-app .neg-barra > * { min-width: 0; }
+.neg-app .neg-barra form { flex: 1 1 240px; min-width: 0; }
+.neg-app .neg-navegacion { flex-wrap: wrap; gap: 0 16px; }
+.neg-app .neg-navegacion a { white-space: normal; }
+.neg-app :is(.hu1-cuenta,.hu2-cuenta,.hu3-cuenta,.hu4-cuenta,.hu5-cuenta) { max-width: 100%; flex-wrap: wrap; }
+.neg-app :is(.hu1-menu-cuenta,.hu2-menu-cuenta,.hu3-menu-cuenta,.hu4-menu-cuenta,.hu5-menu-cuenta) summary { white-space: normal; overflow-wrap: anywhere; }
+.neg-app :is(.hu1-avatar,.hu2-avatar,.hu3-avatar,.hu4-avatar,.hu5-avatar) { flex-shrink: 0; }
+.neg-app :is(.hu1-titulo-fila,.hu2-titulo-fila,.hu3-titulo-fila,.hu4-titulo-fila,.hu5-titulo-fila),
+.neg-app :is(.hu1-pie-interior,.hu2-pie-interior,.hu3-pie-interior,.hu4-pie-interior,.hu5-pie-interior) { flex-wrap: wrap; gap: 12px; }
+.neg-app :is(.hu1-pie-interior,.hu2-pie-interior,.hu3-pie-interior,.hu4-pie-interior,.hu5-pie-interior) > div { flex-wrap: wrap; }
+.neg-app .hu2-tabla .hu2-menu-opciones { position: static; min-width: 0; width: 100%; margin-top: 6px; box-shadow: none; }
+.neg-app .hu2-tabla .hu2-celda-acciones { min-width: 160px; }
+.neg-app .hu2-tabla th, .neg-app .hu2-tabla td { padding: 12px; }
+.neg-app .hu2-tabla .hu2-celda-aviso { width: auto; }
+.neg-app .hu2-miniatura-lista { object-fit: contain; background: #f7eee8; }
+.hu2-app .hu2-vacio { min-height: 0; padding: 36px 18px; }
+.hu2-app .hu2-galeria .hu2-foto, .hu2-app .hu2-galeria .hu2-agregar-foto { max-width: 210px; }
+.hu2-app .hu2-galeria .hu2-miniaturas { grid-template-columns: repeat(auto-fill, minmax(min(100%, 125px), 210px)); }
+.hu2-app .hu2-galeria .hu2-foto-herramientas { bottom: 5px; left: 5px; right: 5px; }
+.hu2-app .hu2-galeria .hu2-foto-herramientas button { padding: 4px 6px; }
+.hu2-app .hu2-galeria .hu2-agregar-foto { padding: 8px; text-align: center; }
+.hu3-app .hu3-rejilla-productos { grid-template-columns: repeat(auto-fill,minmax(min(100%,185px),1fr)); }
+.hu3-app .hu3-tarjeta-aviso .sin-foto { color: #7a6a62; display: grid; place-items: center; }
+.hu3-app .hu3-tarjeta-aviso .sin-foto::after { content: 'Sin fotografía'; font-size: 12px; }
+.neg-app .hu4-botones-fila { flex-wrap: wrap; }
+.neg-app .hu4-fila-oferta > * { min-width: 0; }
+.neg-app .hu4-fila-oferta :is(.hu4-estado,.hu4-monto-fila) { white-space: normal; }
+@media (max-width: 900px) {
+  .hu2-app .hu2-formulario { grid-template-columns: minmax(0,1fr); }
+  .hu2-app .hu2-lateral-formulario { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 700px) {
+  .neg-app .neg-barra { padding: 12px 16px; gap: 10px; }
+  .neg-app .neg-barra form { order: 3; flex-basis: 100%; }
+  .neg-app .neg-navegacion { flex-wrap: wrap; overflow-x: visible; padding: 0 16px; gap: 0 14px; }
+  .neg-app .neg-navegacion a { padding: 10px 0; font-size: 13px; }
+  .hu2-app .hu2-lateral-formulario { display: flex; }
+  .neg-app .hu2-tabla { min-width: 0; display: block; }
+  .neg-app .hu2-tabla thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .neg-app .hu2-tabla tbody { display: block; }
+  .neg-app .hu2-tabla tr { display: grid; grid-template-columns: 85px minmax(0,1fr); padding: 12px; border-bottom: 1px solid #e8dfd8; gap: 8px 12px; }
+  .neg-app .hu2-tabla tr:last-child { border-bottom: 0; }
+  .neg-app .hu2-tabla td { display: block; width: auto; min-width: 0; border: 0; padding: 0; white-space: normal; }
+  .neg-app .hu2-tabla td:first-child { width: auto; }
+  .neg-app .hu2-tabla td:nth-child(n+3) { grid-column: 2; }
+  .neg-app .hu2-tabla td[data-etiqueta]::before { content: attr(data-etiqueta); display: block; color: #7a6a62; font-size: 11px; font-weight: 600; }
+  .neg-app .hu2-tabla td.hu2-celda-acciones { min-width: 0; grid-column: 1 / -1; }
+  .neg-app .hu2-tabla .hu2-miniatura-lista { width: 85px; max-width: 100%; }
+  .neg-app .hu2-tabla .hu2-menu-acciones summary { width: 100%; }
+  .neg-app .hu4-fila-oferta { grid-template-columns: 30px minmax(0,1fr); }
+  .neg-app .hu4-fila-oferta .hu4-estado { grid-column: 2; grid-row: auto; }
+  .neg-app .hu4-botones-fila { padding-left: 0; }
+}

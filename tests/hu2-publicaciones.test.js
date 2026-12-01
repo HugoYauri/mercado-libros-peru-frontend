@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+globalThis.sessionStorage={getItem:()=>null,setItem(){},removeItem(){}};
+const {validarPublicacion,validarFotos}=await import('../assets/js/hu2/publicaciones.js');
+const {duplicarAviso,editarAviso}=await import('../assets/js/compartido/storage.js');
+const d={title:'Libro universitario completo',description:'Material completo del ciclo anterior',category:'Catálogo API',condition:'Condición API',course:'Cálculo',price:50,minimum:30,acceptsOffers:true};
+const validar=(datos=d,n=1,estado='Publicado')=>validarPublicacion(datos,estado,n,['Catálogo API'],['Condición API']);
+test('acepta datos del catálogo dinámico',()=>assert.deepEqual(validar(),[]));
+test('rechaza categoría ajena al catálogo',()=>assert.ok(validar({...d,category:'otra'}).length));
+test('rechaza mínimo mayor al precio',()=>assert.ok(validar({...d,minimum:60}).length));
+test('rechaza precio con tres decimales',()=>assert.ok(validar({...d,price:50.123}).length));
+test('publicación requiere foto',()=>assert.ok(validar(d,0).length));
+test('borrador admite cero fotos',()=>assert.deepEqual(validar(d,0,'Borrador'),[]));
+test('límite de fotos',()=>assert.throws(()=>validarFotos(Array(7).fill({type:'image/png',size:1}))));
+test('tipo y peso de foto',()=>{assert.throws(()=>validarFotos([{type:'text/plain',size:1}]));assert.throws(()=>validarFotos([{type:'image/jpeg',size:6*1024*1024}]));});
+test('servicios PUT y POST llaman al API',async()=>{const calls=[];globalThis.fetch=async(url,opt)=>{calls.push([url,opt]);return {ok:true,json:async()=>({id:5})}};await editarAviso(4,d);await duplicarAviso(4);assert.ok(calls[0][0].endsWith('/api/avisos/4'));assert.equal(calls[0][1].method,'PUT');assert.deepEqual(JSON.parse(calls[0][1].body),d);assert.ok(calls[1][0].endsWith('/api/avisos/4/duplicar'));assert.equal(calls[1][1].method,'POST');});

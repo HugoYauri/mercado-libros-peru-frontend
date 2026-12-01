@@ -1,9 +1,34 @@
 import { API_URL } from './constantes.js';
 
-// Token y usuario en memoria (React state / closure)
-// Cumple al 100% con la restricción de NO usar localStorage, sessionStorage ni IndexedDB
-let tokenEnMemoria = null;
-let usuarioEnMemoria = null;
+const CLAVE_SESION = 'tablon_sesion_v1';
+
+function leerSesionGuardada() {
+  const valor = sessionStorage.getItem(CLAVE_SESION);
+  if (!valor) return { token: null, usuario: null };
+
+  let sesion;
+  try {
+    sesion = JSON.parse(valor);
+  } catch {
+    sessionStorage.removeItem(CLAVE_SESION);
+    return { token: null, usuario: null };
+  }
+
+  if (
+    typeof sesion?.token !== 'string' ||
+    !sesion.usuario ||
+    typeof sesion.usuario.correo !== 'string'
+  ) {
+    sessionStorage.removeItem(CLAVE_SESION);
+    return { token: null, usuario: null };
+  }
+
+  return sesion;
+}
+
+const sesionInicial = leerSesionGuardada();
+let tokenEnMemoria = sesionInicial.token;
+let usuarioEnMemoria = sesionInicial.usuario;
 const suscriptores = new Set();
 
 export function notificarCambio() {
@@ -24,6 +49,7 @@ export function obtenerUsuarioActivo() {
 }
 
 export function fijarSesion(token, usuario) {
+  sessionStorage.setItem(CLAVE_SESION, JSON.stringify({ token, usuario }));
   tokenEnMemoria = token;
   usuarioEnMemoria = usuario;
   notificarCambio();
@@ -32,6 +58,7 @@ export function fijarSesion(token, usuario) {
 export function limpiarSesion() {
   tokenEnMemoria = null;
   usuarioEnMemoria = null;
+  sessionStorage.removeItem(CLAVE_SESION);
   notificarCambio();
 }
 
@@ -57,7 +84,16 @@ export async function apiFetch(endpoint, opciones = {}) {
   const datos = await respuesta.json().catch(() => null);
 
   if (!respuesta.ok) {
-    const mensajeError = datos?.msg || datos?.message || `Error del servidor (${respuesta.status})`;
+    // HU1: si el token venció o la cuenta fue bloqueada, se cierra la sesión local
+    // para que las rutas privadas manden de nuevo al inicio de sesión.
+    if (
+      tokenEnMemoria &&
+      (respuesta.status === 401 || datos?.codigo === 'CUENTA_BLOQUEADA')
+    ) {
+      limpiarSesion();
+    }
+    const mensajeError =
+      datos?.msg || datos?.message || `Error del servidor (${respuesta.status})`;
     const error = new Error(mensajeError);
     error.status = respuesta.status;
     throw error;

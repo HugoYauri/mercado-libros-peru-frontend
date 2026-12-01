@@ -1300,3 +1300,32 @@
     width: 100%;
   }
 }
+
+/* HU2: miniaturas contenidas en el panel, sin tamaños intrínsecos desbordados. */
+.hu2-galeria { width: 100%; max-width: 100%; }
+.hu2-miniaturas { width: 100%; min-width: 0; grid-auto-rows: auto; }
+.hu2-galeria .hu2-foto,
+.hu2-galeria .hu2-agregar-foto {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  margin: 0;
+}
+.hu2-galeria .hu2-foto img {
+  display: block;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+.hu2-galeria .hu2-agregar-foto { padding: 8px; text-align: center; overflow-wrap: anywhere; }
+.hu2-galeria .hu2-foto-herramientas { flex-wrap: wrap; gap: 3px; left: 4px; right: 4px; bottom: 4px; }
+.hu2-galeria .hu2-foto-herramientas button { max-width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; padding: 3px 5px; }
+.hu2-galeria .hu2-foto-destino::after { left: 0; }
+.hu2-galeria .hu2-insignia-principal { max-width: calc(100% - 16px); overflow-wrap: anywhere; }

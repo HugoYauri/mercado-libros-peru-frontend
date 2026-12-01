@@ -5,23 +5,6 @@ import {
   obtenerCatalogos,
 } from '../compartido/storage.js';
 
-export const categorias = [
-  'Libros de texto',
-  'Calculadoras',
-  'Instrumentos de dibujo',
-  'Apuntes y guías',
-  'Laptops y accesorios',
-  'Uniformes y mandiles',
-  'Material de laboratorio',
-];
-
-export const condiciones = [
-  'Como nuevo',
-  'Muy buen estado',
-  'Buen estado',
-  'Con marcas de uso',
-];
-
 export { misAvisos, crearAviso, cambiarEstadoAviso, obtenerCatalogos };
 
 export function exigirPropietario(id) {
@@ -46,7 +29,7 @@ export function validarFotos(archivos) {
   }
 }
 
-export function validarPublicacion(datos, estado, cantidadFotos) {
+export function validarPublicacion(datos, estado, cantidadFotos, listaCategorias = [], listaCondiciones = []) {
   const errores = [];
   if (datos.title.trim().length < (estado === 'Borrador' ? 3 : 15)) {
     errores.push(
@@ -56,10 +39,10 @@ export function validarPublicacion(datos, estado, cantidadFotos) {
   if (estado === 'Publicado' && datos.description.trim().length < 20) {
     errores.push('La descripción requiere al menos 20 caracteres.');
   }
-  if (!categorias.includes(datos.category)) {
+  if (!listaCategorias.includes(datos.category)) {
     errores.push('Selecciona una categoría.');
   }
-  if (!condiciones.includes(datos.condition)) {
+  if (!listaCondiciones.includes(datos.condition)) {
     errores.push('Selecciona el estado del producto.');
   }
   if (!datos.course.trim()) errores.push('Indica el curso asociado.');

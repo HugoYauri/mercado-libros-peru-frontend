@@ -1,12 +1,38 @@
-import { avisos } from '../../assets/js/compartido/storage.js';
-import { categorias } from '../../assets/js/hu2/publicaciones.js';
-import { reputacion } from '../../assets/js/hu6/reputacion.js';
+import { useEffect, useState } from 'react';
+import {
+  avisos,
+  cargarAvisos,
+  obtenerCatalogos,
+} from '../../assets/js/compartido/storage.js';
 import MarcoCuenta from './MarcoCuenta.jsx';
 import TarjetaAviso from '../compartido/TarjetaAviso.jsx';
 import { dinero } from '../compartido/Marco.jsx';
 
 export default function Landing() {
-  const publicados = avisos().filter((aviso) => aviso.status === 'Publicado');
+  const [avisosIniciales, setAvisosIniciales] = useState(avisos);
+  const [errorCarga, setErrorCarga] = useState('');
+  const [categorias, setCategorias] = useState([]);
+  const publicados = avisosIniciales.filter((aviso) => aviso.status === 'Publicado');
+
+  // Avisos y categorías obtenidos desde la API.
+  useEffect(() => {
+    let vigente = true;
+    cargarAvisos({ limite: 100 })
+      .then((avisosCargados) => {
+        if (vigente) setAvisosIniciales(avisosCargados);
+      })
+      .catch((problema) => {
+        if (vigente) setErrorCarga(problema.message);
+      });
+    obtenerCatalogos()
+      .then((catalogos) => {
+        if (vigente) setCategorias(catalogos.categorias || []);
+      })
+      .catch(() => {});
+    return () => {
+      vigente = false;
+    };
+  }, []);
   const precios = publicados.map((aviso) => Number(aviso.price)).sort((a, b) => a - b);
   const mitad = Math.floor(precios.length / 2);
   let mediana = 0;
@@ -16,12 +42,6 @@ export default function Landing() {
       mediana = (precios[mitad - 1] + precios[mitad]) / 2;
     }
   }
-  const vendedores = [...new Set(publicados.map((aviso) => aviso.owner))];
-  const calificaciones = vendedores.flatMap((correo) => reputacion(correo).recibidas);
-  const media = calificaciones.length
-    ? calificaciones.reduce((total, item) => total + item.puntaje, 0) /
-      calificaciones.length
-    : 0;
 
   return (
     <MarcoCuenta>
@@ -55,8 +75,8 @@ export default function Landing() {
                 <span>precio mediano</span>
               </div>
               <div>
-                <strong>{media ? media.toFixed(1) : '—'}</strong>
-                <span>reputación de vendedores</span>
+                <strong>{categorias.length || '—'}</strong>
+                <span>categorías académicas</span>
               </div>
             </div>
           </div>
@@ -108,7 +128,11 @@ export default function Landing() {
             ))}
           </div>
           {!publicados.length && (
-            <p className="hu1-panel hu1-ayuda">Todavía no hay avisos publicados.</p>
+            <p className="hu1-panel hu1-ayuda">
+              {errorCarga
+                ? `No se pudieron cargar los avisos: ${errorCarga}`
+                : 'Todavía no hay avisos publicados.'}
+            </p>
           )}
         </section>
         <section
@@ -147,10 +171,6 @@ export default function Landing() {
             Publica información veraz y fotografías del material. Mantén un trato
             respetuoso, acuerda la entrega en un lugar público del campus y confirma solo
             cuando el intercambio haya terminado.
-          </p>
-          <p>
-            Reporta avisos engañosos o conductas inapropiadas desde el aviso o perfil del
-            usuario.
           </p>
           <p>
             Ayuda:{' '}

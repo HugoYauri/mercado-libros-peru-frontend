@@ -871,6 +871,17 @@
   border-radius: 999px;
   padding: 8px 16px;
   font-size: 14px;
+  cursor: pointer;
+}
+.hu1-puntos button[aria-pressed='true'] {
+  border-color: var(--hu1-primario, currentColor);
+  background: var(--hu1-primario, #1f4f8a);
+  color: #fff;
+  font-weight: 600;
+}
+.hu1-puntos button:disabled {
+  cursor: progress;
+  opacity: 0.7;
 }
 .hu1-lateral {
   display: grid;

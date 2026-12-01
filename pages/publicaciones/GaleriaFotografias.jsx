@@ -129,7 +129,7 @@ export default function GaleriaFotografias({
       <div className="hu2-miniaturas">
         {urls.map((url, indice) => (
           <figure
-            key={url}
+            key={indice + ":" + url}
             className={claseFoto(indice)}
             draggable={!bloqueada}
             onDragStart={(event) => iniciarArrastre(event, indice)}
@@ -205,7 +205,7 @@ export default function GaleriaFotografias({
             onClick={abrirSelector}
           >
             <span aria-hidden="true">+</span>
-            {compacta ? 'Agregar foto' : 'Agregar'}
+            Agregar foto
           </button>
         )}
       </div>
@@ -214,7 +214,7 @@ export default function GaleriaFotografias({
         className="hu2-ayuda"
       >
         {compacta
-          ? `${cantidad} de 6 fotografías. Arrastra las miniaturas para reordenarlas.`
+          ? `${cantidad} de 6 fotografías. Arrastra las miniaturas o usa sus botones para ordenarlas.`
           : 'JPG o PNG de hasta 5 MB cada una. La primera fotografía será la portada.'}
       </p>
       {error && (

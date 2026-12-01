@@ -1,25 +1,7 @@
-import { useEffect, useState } from 'react';
-import { listarFotos } from '../../assets/js/compartido/storage.js';
 import { dinero } from './Marco.jsx';
 
 export default function TarjetaAviso({ aviso, children, variant = '' }) {
-  const imagenDemo = variant === 'hu3' && aviso.imagen === '/imagenes/libro.svg';
-  const [foto, setFoto] = useState(imagenDemo ? '' : aviso.imagen || '');
-  useEffect(() => {
-    let activo = true;
-    let url = '';
-    listarFotos(aviso.id)
-      .then((fotos) => {
-        if (!activo || !fotos.length) return;
-        url = URL.createObjectURL(fotos[0]);
-        setFoto(url);
-      })
-      .catch(() => {});
-    return () => {
-      activo = false;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [aviso.id]);
+  const foto = aviso.fotos?.[0] || (aviso.imagen === '/imagenes/libro.svg' ? '' : aviso.imagen);
   return (
     <article className={`tarjeta-aviso ${variant === 'hu3' ? 'hu3-tarjeta-aviso' : ''}`}>
       <a

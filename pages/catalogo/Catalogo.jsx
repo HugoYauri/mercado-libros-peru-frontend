@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   avisos,
+  cargarAvisos,
+  obtenerCatalogos,
+  cargarFavoritos,
   favoritos,
   alternarFavorito,
 } from '../../assets/js/compartido/storage.js';
 import { perfilPublico, usuarioActivo } from '../../assets/js/compartido/sesion.js';
-import { categorias as categoriasDisponibles, condiciones } from '../../assets/js/hu2/publicaciones.js';
 import Marco from '../compartido/Marco.jsx';
 import TarjetaAviso from '../compartido/TarjetaAviso.jsx';
 import '../../assets/css/catalogo.css';
@@ -41,7 +43,11 @@ function EsqueletoCatalogo() {
         <span />
       </div>
       <div className="hu3-esqueleto-resultados">
-        <div className="hu3-esqueleto-cabecera"><span /><span /><span /></div>
+        <div className="hu3-esqueleto-cabecera">
+          <span />
+          <span />
+          <span />
+        </div>
         <div className="hu3-esqueleto-tarjetas">
           {Array.from({ length: 8 }, (_, indice) => (
             <div
@@ -49,11 +55,18 @@ function EsqueletoCatalogo() {
               key={indice}
             >
               <span />
-              <div><i /><i /><i /><i /></div>
+              <div>
+                <i />
+                <i />
+                <i />
+                <i />
+              </div>
             </div>
           ))}
         </div>
-        <p><span /> Buscando avisos…</p>
+        <p>
+          <span /> Buscando avisos…
+        </p>
       </div>
     </div>
   );
@@ -61,7 +74,13 @@ function EsqueletoCatalogo() {
 
 export default function Catalogo() {
   const [parametros, setParametros] = useSearchParams();
+  const ubicacion = useLocation();
+  const navigate = useNavigate();
+  const [categoriasDisponibles, setCategoriasDisponibles] = useState([]);
+  const [condiciones, setCondiciones] = useState([]);
   const [cargando, setCargando] = useState(true);
+  const [listaCatalogo, setListaCatalogo] = useState(avisos);
+  const [errorCarga, setErrorCarga] = useState('');
   const [guardados, setGuardados] = useState(favoritos);
   const [pagina, setPagina] = useState(1);
   const [orden, setOrden] = useState('reciente');
@@ -77,26 +96,48 @@ export default function Catalogo() {
   const [alertaCreada, setAlertaCreada] = useState(false);
 
   useEffect(() => {
-    const temporizador = setTimeout(() => setCargando(false), 420);
-    return () => clearTimeout(temporizador);
+    let vigente = true;
+    Promise.all([cargarAvisos({ limite: 100 }), obtenerCatalogos(), cargarFavoritos()])
+      .then(([avisosCargados, catalogos, favData]) => {
+        if (vigente) {
+          setListaCatalogo(avisosCargados);
+          setCategoriasDisponibles(catalogos.categorias);
+          setCondiciones(catalogos.condiciones);
+          setGuardados(favData.ids);
+        }
+      })
+      .catch((problema) => {
+        if (vigente) setErrorCarga(problema.message);
+      })
+      .finally(() => {
+        if (vigente) setCargando(false);
+      });
+
+    return () => {
+      vigente = false;
+    };
   }, []);
 
   useEffect(() => {
     setPagina(1);
   }, [busqueda, categoriasActivas, curso, condicionesActivas, minimo, maximo, orden]);
 
-  const listaCatalogo = avisos().filter(
-    (aviso) =>
-      aviso.status === 'Publicado' && !perfilPublico(aviso.owner)?.bloqueado,
+  const publicaciones = listaCatalogo.filter(
+    (aviso) => aviso.status === 'Publicado' && !perfilPublico(aviso.owner)?.bloqueado,
   );
-  const cursosDisponibles = [...new Set(listaCatalogo.map((aviso) => aviso.course))].sort();
-  const precioTope = Math.max(250, ...listaCatalogo.map((aviso) => Number(aviso.price) || 0));
+  const cursosDisponibles = [
+    ...new Set(publicaciones.map((aviso) => aviso.course)),
+  ].sort();
+  const precioTope = Math.max(
+    250,
+    ...publicaciones.map((aviso) => Number(aviso.price) || 0),
+  );
   const precioInvalido =
     (minimo !== '' && Number(minimo) < 0) ||
     (maximo !== '' && Number(maximo) < 0) ||
     (minimo !== '' && maximo !== '' && Number(minimo) > Number(maximo));
 
-  const resultados = listaCatalogo
+  const resultados = publicaciones
     .filter((aviso) => {
       const texto = `${aviso.title} ${aviso.description} ${aviso.course}`.toLowerCase();
       return (
@@ -120,14 +161,14 @@ export default function Catalogo() {
   const paginas = Math.max(1, Math.ceil(resultados.length / 12));
   const actual = Math.min(pagina, paginas);
   const visibles = resultados.slice((actual - 1) * 12, actual * 12);
-  const sugerencias = useMemo(() => {
-    const candidatas = listaCatalogo.filter(
-      (aviso) =>
-        (!curso || aviso.course === curso) &&
-        (!categoriasActivas.length || categoriasActivas.includes(aviso.category)),
-    );
-    return (candidatas.length ? candidatas : listaCatalogo).slice(0, 4);
-  }, [curso, categoriasActivas, listaCatalogo.length]);
+  const candidatasSugeridas = publicaciones.filter(
+    (aviso) =>
+      (!curso || aviso.course === curso) &&
+      (!categoriasActivas.length || categoriasActivas.includes(aviso.category)),
+  );
+  const sugerencias = (
+    candidatasSugeridas.length ? candidatasSugeridas : publicaciones
+  ).slice(0, 4);
 
   function limpiar() {
     setBusqueda('');
@@ -155,15 +196,19 @@ export default function Catalogo() {
     setParametros(nuevosParametros);
   }
 
-  function favorito(id) {
+  async function favorito(id) {
     if (!usuarioActivo()) {
-      location.assign(
-        '/ingresar?returnTo=' + encodeURIComponent(location.pathname + location.search),
+      navigate(
+        '/ingresar?returnTo=' + encodeURIComponent(ubicacion.pathname + ubicacion.search),
       );
       return;
     }
-    alternarFavorito(id);
-    setGuardados(favoritos());
+    try {
+      await alternarFavorito(id);
+      setGuardados([...favoritos()]);
+    } catch (problema) {
+      setErrorCarga(problema.message);
+    }
   }
 
   function quitarCategoria(categoria) {
@@ -352,7 +397,8 @@ export default function Catalogo() {
                       setMaximo('');
                     }}
                   >
-                    S/ {minimo || '0'} – S/ {maximo || precioTope} <span aria-hidden="true">×</span>
+                    S/ {minimo || '0'} – S/ {maximo || precioTope}{' '}
+                    <span aria-hidden="true">×</span>
                   </button>
                 )}
                 {condicionesActivas.map((condicion) => (
@@ -365,7 +411,11 @@ export default function Catalogo() {
                     {condicion} <span aria-hidden="true">×</span>
                   </button>
                 ))}
-                {(busqueda || categoriasActivas.length || curso || rangoActivo || condicionesActivas.length) ? (
+                {busqueda ||
+                categoriasActivas.length ||
+                curso ||
+                rangoActivo ||
+                condicionesActivas.length ? (
                   <button
                     type="button"
                     className="hu3-limpiar-todo"
@@ -405,6 +455,15 @@ export default function Catalogo() {
                 </p>
               )}
 
+              {errorCarga && (
+                <p
+                  className="hu3-mensaje-error"
+                  role="alert"
+                >
+                  No se pudo cargar el catálogo: {errorCarga}
+                </p>
+              )}
+
               {visibles.length ? (
                 <>
                   <div className="hu3-rejilla-productos">
@@ -437,7 +496,8 @@ export default function Catalogo() {
                   <div className="hu3-paginacion">
                     <p>
                       Mostrando {resultados.length ? (actual - 1) * 12 + 1 : 0}–
-                      {Math.min(actual * 12, resultados.length)} de {resultados.length} resultados
+                      {Math.min(actual * 12, resultados.length)} de {resultados.length}{' '}
+                      resultados
                     </p>
                     <nav aria-label="Paginación del catálogo">
                       <button
@@ -472,11 +532,16 @@ export default function Catalogo() {
               ) : (
                 <>
                   <section className="hu3-estado-vacio">
-                    <span className="hu3-vacio-icono" aria-hidden="true">⌕</span>
+                    <span
+                      className="hu3-vacio-icono"
+                      aria-hidden="true"
+                    >
+                      ⌕
+                    </span>
                     <h2>Ningún aviso coincide con tu búsqueda</h2>
                     <p>
-                      Prueba con menos filtros o amplía el rango de precio. También puedes crear una
-                      alerta para esta búsqueda.
+                      Prueba con menos filtros o amplía el rango de precio. También puedes
+                      crear una alerta para esta búsqueda.
                     </p>
                     {alertaCreada && (
                       <p

@@ -1,13 +1,38 @@
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
-import { cerrarSesion, usuarioActivo } from '../../assets/js/compartido/sesion.js';
-import { leerNegociaciones } from '../../assets/js/hu4/ofertas.js';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import {
+  cerrarSesion,
+  suscribirSesion,
+  usuarioActivo,
+} from '../../assets/js/compartido/sesion.js';
+import { cargarNegociaciones, leerNegociaciones } from '../../assets/js/hu4/ofertas.js';
 import '../../assets/css/negociaciones.css';
 
 export function useNegociaciones() {
   const [datos, setDatos] = useState(leerNegociaciones);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState('');
+
+  async function recargar() {
+    setCargando(true);
+    try {
+      const nuevosDatos = await cargarNegociaciones();
+      setDatos(nuevosDatos);
+      setError('');
+      return nuevosDatos;
+    } catch (problema) {
+      setError(problema.message);
+      return null;
+    } finally {
+      setCargando(false);
+    }
+  }
+
   useEffect(() => {
-    const actualizar = () => setDatos(leerNegociaciones());
+    const actualizar = () => {
+      recargar();
+    };
+    actualizar();
     window.addEventListener('storage', actualizar);
     window.addEventListener('negociaciones-cambiaron', actualizar);
     return () => {
@@ -15,18 +40,26 @@ export function useNegociaciones() {
       window.removeEventListener('negociaciones-cambiaron', actualizar);
     };
   }, []);
-  return datos;
+
+  return { ...datos, cargando, error, recargar };
 }
 
-export function Privado({ children, administrador = false }) {
+// HU1 — Protección de rutas privadas usando useState + useEffect
+export function Privado({ children }) {
   const ubicacion = useLocation();
-  const [, actualizar] = useState(0);
+  const [usuario, setUsuario] = useState(usuarioActivo);
+
   useEffect(() => {
-    const revisar = () => actualizar((valor) => valor + 1);
-    window.addEventListener('storage', revisar);
-    return () => window.removeEventListener('storage', revisar);
+    const actualizar = () => setUsuario(usuarioActivo());
+    window.addEventListener('storage', actualizar);
+    const desuscribir = suscribirSesion(actualizar);
+    return () => {
+      window.removeEventListener('storage', actualizar);
+      desuscribir();
+    };
   }, []);
-  if (!usuarioActivo()) {
+
+  if (!usuario) {
     return (
       <Navigate
         replace
@@ -34,13 +67,6 @@ export function Privado({ children, administrador = false }) {
       />
     );
   }
-  if (administrador && usuarioActivo()?.rol !== 'administrador')
-    return (
-      <Navigate
-        replace
-        to="/acceso-denegado"
-      />
-    );
   return children;
 }
 
@@ -90,7 +116,14 @@ export default function Marco({
   acciones,
   busquedaLocal,
 }) {
-  const usuario = usuarioActivo();
+  const ubicacion = useLocation();
+  const navigate = useNavigate();
+  const [usuario, setUsuario] = useState(usuarioActivo);
+
+  useEffect(() => {
+    return suscribirSesion((nuevo) => setUsuario(nuevo));
+  }, []);
+
   const disenoDetallado = publicaciones || acuerdos || cuenta || catalogo || ofertas;
   const prefijo = cuenta
     ? 'hu1'
@@ -114,16 +147,19 @@ export default function Marco({
         ['/#como-funciona', 'Cómo funciona'],
       ]
     : [
-    ['/catalogo', 'Catálogo'],
-    ['/mis-publicaciones', 'Mis publicaciones'],
-    ['/favoritos', 'Favoritos'],
-    ['/ofertas', 'Ofertas'],
-    ['/acuerdos', 'Acuerdos'],
-    ['/calificaciones', 'Calificaciones'],
-    ['/mi-cuenta', 'Mi cuenta'],
+        ['/catalogo', 'Catálogo'],
+        ['/mis-publicaciones', 'Mis publicaciones'],
+        ['/favoritos', 'Favoritos'],
+        ['/ofertas', 'Ofertas'],
+        ['/acuerdos', 'Acuerdos'],
+        ['/mi-cuenta', 'Mi cuenta'],
       ];
-  if (usuario?.rol === 'administrador')
-    enlaces.push(['/administracion', 'Administración']);
+
+  function salir() {
+    cerrarSesion();
+    navigate('/');
+  }
+
   return (
     <div className={disenoDetallado ? `neg-app ${prefijo}-app` : 'neg-app'}>
       <header className="neg-cabecera">
@@ -197,9 +233,7 @@ export default function Marco({
           {!visitanteCatalogo &&
             (usuario && disenoDetallado ? (
               <div className={`${prefijo}-cuenta`}>
-                <span className={`${prefijo}-rol`}>
-                  {usuario.rol === 'administrador' ? 'Administrador' : 'Usuario'}
-                </span>
+                <span className={`${prefijo}-rol`}>Estudiante</span>
                 <details className={`${prefijo}-menu-cuenta`}>
                   <summary>
                     <span
@@ -214,10 +248,7 @@ export default function Marco({
                     <a href="/mi-cuenta">Mi cuenta</a>
                     <button
                       type="button"
-                      onClick={() => {
-                        cerrarSesion();
-                        window.location.assign('/');
-                      }}
+                      onClick={salir}
                     >
                       Cerrar sesión
                     </button>
@@ -229,10 +260,7 @@ export default function Marco({
                 <a href="/mi-cuenta">{usuario.correo}</a>
                 <button
                   className="neg-salir"
-                  onClick={() => {
-                    cerrarSesion();
-                    window.location.assign('/');
-                  }}
+                  onClick={salir}
                 >
                   Cerrar sesión
                 </button>
@@ -246,11 +274,11 @@ export default function Marco({
             className="neg-navegacion"
             aria-label="Navegación principal"
           >
-            {enlaces.map(([ruta, nombre]) => {
-              let activo = location.pathname.startsWith(ruta);
+            {enlaces.map(([ruta, etiqueta]) => {
+              let activo = ubicacion.pathname.startsWith(ruta);
               if (publicaciones) activo = ruta === '/mis-publicaciones';
               if (acuerdos) activo = ruta === '/acuerdos';
-              if (catalogo && ['/aviso', '/vendedor'].includes(location.pathname))
+              if (catalogo && ['/aviso', '/vendedor'].includes(ubicacion.pathname))
                 activo = ruta === '/catalogo';
               return (
                 <a
@@ -258,7 +286,7 @@ export default function Marco({
                   href={ruta}
                   aria-current={activo ? 'page' : undefined}
                 >
-                  {nombre}
+                  {etiqueta}
                 </a>
               );
             })}

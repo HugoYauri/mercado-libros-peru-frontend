@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { puntosCampus } from '../../assets/js/hu5/acuerdos.js';
+import { useEffect, useState } from 'react';
+import { obtenerPuntosEncuentro } from '../../assets/js/hu5/acuerdos.js';
 import { obtenerAviso } from '../../assets/js/compartido/storage.js';
 import { dinero } from '../compartido/Marco.jsx';
 import {
@@ -35,9 +35,21 @@ export default function CoordinarEntrega({
   guardando,
 }) {
   const inicial = separarFecha(acuerdo.fecha);
-  const [punto, setPunto] = useState(
-    puntosCampus.includes(acuerdo.punto) ? acuerdo.punto : puntosCampus[0],
-  );
+  const [puntosCampus, setPuntosCampus] = useState([]);
+  const [punto, setPunto] = useState(acuerdo.punto || '');
+
+  useEffect(() => {
+    async function cargarPuntos() {
+      try {
+        const lista = await obtenerPuntosEncuentro(); // GET /api/catalogos
+        setPuntosCampus(lista);
+        setPunto((actual) => (lista.includes(actual) ? actual : lista[0] || ''));
+      } catch {
+        setPuntosCampus([]);
+      }
+    }
+    cargarPuntos();
+  }, []);
   const [dia, setDia] = useState(inicial.dia);
   const [hora, setHora] = useState(inicial.hora);
   const aviso = obtenerAviso(acuerdo.avisoId);

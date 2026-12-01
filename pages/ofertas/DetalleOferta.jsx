@@ -3,7 +3,6 @@ import { useParams } from 'react-router-dom';
 import { usuarioActivo, perfilPublico } from '../../assets/js/compartido/sesion.js';
 import { obtenerAviso } from '../../assets/js/compartido/storage.js';
 import { esParticipante } from '../../assets/js/hu4/ofertas.js';
-import { reputacion } from '../../assets/js/hu6/reputacion.js';
 import AcuerdoGenerado from '../acuerdos/AcuerdoGenerado.jsx';
 import Marco, { dinero, fechaLegible, useNegociaciones } from '../compartido/Marco.jsx';
 import ModalOferta from './ModalOferta.jsx';
@@ -45,13 +44,25 @@ function estadoActual(oferta, correo, contraparte) {
 
 export default function DetalleOferta() {
   const { id } = useParams();
-  const { ofertas, acuerdos } = useNegociaciones();
+  const { ofertas, acuerdos, cargando, error: errorCarga, recargar } = useNegociaciones();
   const correo = usuarioActivo().correo;
-  const oferta = ofertas.find((item) => item.id === id && esParticipante(item, correo));
+  const oferta = ofertas.find(
+    (item) => String(item.id) === id && esParticipante(item, correo),
+  );
   const [modal, setModal] = useState('');
   const [mensaje, setMensaje] = useState('');
   const [mostrarAcuerdo, setMostrarAcuerdo] = useState(false);
-  const acuerdo = acuerdos.find((item) => item.ofertaId === id);
+  const acuerdo = acuerdos.find((item) => String(item.ofertaId) === id);
+
+  if (cargando && !oferta)
+    return (
+      <Marco
+        ofertas
+        titulo="Cargando oferta…"
+      >
+        <p role="status">Cargando la negociación…</p>
+      </Marco>
+    );
 
   if (!oferta)
     return (
@@ -60,10 +71,18 @@ export default function DetalleOferta() {
         titulo="Oferta no disponible"
         descripcion="No existe esta oferta o no participas en ella."
       >
-        <p className="hu4-mensaje-error" role="alert">
-          No existe esta oferta o no participas en ella.
+        <p
+          className="hu4-mensaje-error"
+          role="alert"
+        >
+          {errorCarga || 'No existe esta oferta o no participas en ella.'}
         </p>
-        <a href="/ofertas" className="hu4-boton">Volver a ofertas</a>
+        <a
+          href="/ofertas"
+          className="hu4-boton"
+        >
+          Volver a ofertas
+        </a>
       </Marco>
     );
 
@@ -79,12 +98,11 @@ export default function DetalleOferta() {
   const aviso = obtenerAviso(oferta.avisoId);
   const contraparte = oferta.comprador === correo ? oferta.vendedor : oferta.comprador;
   const perfilContraparte = perfilPublico(contraparte);
-  const reputacionContraparte = reputacion(contraparte);
   const historialMontos = oferta.historial.filter((evento) => evento.monto != null);
   const primeraOferta = historialMontos[0]?.monto ?? oferta.monto;
-  const ultimaDelComprador = [...historialMontos]
-    .reverse()
-    .find((evento) => evento.autor === oferta.comprador)?.monto ?? primeraOferta;
+  const ultimaDelComprador =
+    [...historialMontos].reverse().find((evento) => evento.autor === oferta.comprador)
+      ?.monto ?? primeraOferta;
   const precioPedido = aviso?.price ?? oferta.monto;
   const estado = estadoActual(oferta, correo, contraparte);
   const puedeResponder = oferta.estado === 'Pendiente' && oferta.turno === correo;
@@ -96,7 +114,9 @@ export default function DetalleOferta() {
       sinTitulo
       migas={
         <>
-          <a href="/ofertas">Ofertas {oferta.comprador === correo ? 'enviadas' : 'recibidas'}</a>
+          <a href="/ofertas">
+            Ofertas {oferta.comprador === correo ? 'enviadas' : 'recibidas'}
+          </a>
           <span>›</span>
           <a href={`/aviso?id=${oferta.avisoId}`}>{oferta.titulo}</a>
           <span>›</span>
@@ -105,7 +125,20 @@ export default function DetalleOferta() {
       }
     >
       {mensaje && (
-        <p className="hu4-mensaje-exito" role="status">{mensaje}</p>
+        <p
+          className="hu4-mensaje-exito"
+          role="status"
+        >
+          {mensaje}
+        </p>
+      )}
+      {errorCarga && (
+        <p
+          className="hu4-mensaje-error"
+          role="alert"
+        >
+          No se pudo actualizar la negociación: {errorCarga}
+        </p>
       )}
       <div className="hu4-detalle-negociacion">
         <section className="hu4-panel hu4-hilo">
@@ -123,29 +156,38 @@ export default function DetalleOferta() {
           <ol className="hu4-historial">
             {oferta.historial.map((evento, indice) => {
               const propio = evento.autor === correo;
-              const actual = indice === oferta.historial.length - 1 && oferta.estado === 'Pendiente';
+              const actual =
+                indice === oferta.historial.length - 1 && oferta.estado === 'Pendiente';
               const autor = propio ? 'Tú' : nombreDe(evento.autor);
               const rol = evento.autor === oferta.comprador ? 'comprador' : 'vendedora';
               return (
                 <li
-                  className={
-                    `hu4-evento${propio ? ' hu4-evento-propio' : ''}${actual ? ' hu4-evento-actual' : ''}`
-                  }
+                  className={`hu4-evento${propio ? ' hu4-evento-propio' : ''}${actual ? ' hu4-evento-actual' : ''}`}
                   key={evento.id}
                 >
-                  <span className="hu4-avatar" aria-hidden="true">
+                  <span
+                    className="hu4-avatar"
+                    aria-hidden="true"
+                  >
                     {propio ? inicialesDe(correo) : inicialesDe(evento.autor)}
                   </span>
                   <article>
                     <div className="hu4-evento-meta">
-                      <strong>{autor}{propio ? ` (${rol})` : ''}</strong>
-                      <span className="hu4-etiqueta-movimiento">{etiquetaEvento(evento, indice, oferta.historial.length)}</span>
+                      <strong>
+                        {autor}
+                        {propio ? ` (${rol})` : ''}
+                      </strong>
+                      <span className="hu4-etiqueta-movimiento">
+                        {etiquetaEvento(evento, indice, oferta.historial.length)}
+                      </span>
                       <time dateTime={evento.fecha}>{fechaLegible(evento.fecha)}</time>
                     </div>
                     {evento.monto != null && (
                       <p className="hu4-evento-monto">
                         {dinero(evento.monto)}
-                        {indice === 0 && <small> sobre {dinero(precioPedido)} pedidos</small>}
+                        {indice === 0 && (
+                          <small> sobre {dinero(precioPedido)} pedidos</small>
+                        )}
                       </p>
                     )}
                     <p className="hu4-evento-texto">«{evento.texto}»</p>
@@ -209,7 +251,10 @@ export default function DetalleOferta() {
               <span>Estado de la negociación</span>
               <strong>{estado}</strong>
               {acuerdo && (
-                <a className="hu4-boton hu4-boton-verde" href={`/acuerdos/${acuerdo.id}`}>
+                <a
+                  className="hu4-boton hu4-boton-verde"
+                  href={`/acuerdos/${acuerdo.id}`}
+                >
                   Ver acuerdo de entrega
                 </a>
               )}
@@ -220,9 +265,15 @@ export default function DetalleOferta() {
         <aside className="hu4-resumen-lateral">
           <section className="hu4-panel">
             <h2 className="hu4-etiqueta">Aviso en negociación</h2>
-            <a href={`/aviso?id=${oferta.avisoId}`} className="hu4-miniatura-detalle">
+            <a
+              href={`/aviso?id=${oferta.avisoId}`}
+              className="hu4-miniatura-detalle"
+            >
               {aviso?.imagen && aviso.imagen !== '/imagenes/libro.svg' ? (
-                <img src={aviso.imagen} alt="" />
+                <img
+                  src={aviso.imagen}
+                  alt=""
+                />
               ) : (
                 <span aria-hidden="true">{oferta.titulo}</span>
               )}
@@ -230,21 +281,25 @@ export default function DetalleOferta() {
             <h3>{oferta.titulo}</h3>
             <p className="hu4-precio-lateral">{dinero(precioPedido)}</p>
             <p className="hu4-ayuda">
-              Mínimo aceptado {dinero(aviso?.minimum ?? precioPedido)} · {aviso?.status || 'Aviso'}
+              Mínimo aceptado {dinero(aviso?.minimum ?? precioPedido)} ·{' '}
+              {aviso?.status || 'Aviso'}
             </p>
           </section>
 
           <section className="hu4-panel">
             <h2 className="hu4-etiqueta">Contraparte</h2>
             <div className="hu4-persona-lateral">
-              <span className="hu4-avatar" aria-hidden="true">{inicialesDe(contraparte)}</span>
+              <span
+                className="hu4-avatar"
+                aria-hidden="true"
+              >
+                {inicialesDe(contraparte)}
+              </span>
               <div>
                 <strong>{nombreDe(contraparte)}</strong>
                 <p>
-                  {perfilContraparte?.carrera || 'Estudiante'} ·{' '}
-                  {reputacionContraparte.recibidas.length
-                    ? `${reputacionContraparte.promedio.toFixed(1)} ★`
-                    : 'Sin calificaciones'}
+                  {perfilContraparte?.carrera || 'Estudiante'}
+                  {perfilContraparte?.ciclo ? ` · ${perfilContraparte.ciclo} ciclo` : ''}
                 </p>
               </div>
             </div>
@@ -259,10 +314,22 @@ export default function DetalleOferta() {
           <section className="hu4-panel hu4-resumen-montos">
             <h2 className="hu4-etiqueta">Resumen de montos</h2>
             <dl>
-              <div><dt>Precio pedido</dt><dd>{dinero(precioPedido)}</dd></div>
-              <div><dt>Primera oferta</dt><dd>{dinero(primeraOferta)}</dd></div>
-              <div><dt>Última del comprador</dt><dd>{dinero(ultimaDelComprador)}</dd></div>
-              <div className="hu4-monto-vigente"><dt>Oferta vigente</dt><dd>{dinero(oferta.monto)}</dd></div>
+              <div>
+                <dt>Precio pedido</dt>
+                <dd>{dinero(precioPedido)}</dd>
+              </div>
+              <div>
+                <dt>Primera oferta</dt>
+                <dd>{dinero(primeraOferta)}</dd>
+              </div>
+              <div>
+                <dt>Última del comprador</dt>
+                <dd>{dinero(ultimaDelComprador)}</dd>
+              </div>
+              <div className="hu4-monto-vigente">
+                <dt>Oferta vigente</dt>
+                <dd>{dinero(oferta.monto)}</dd>
+              </div>
             </dl>
           </section>
         </aside>
@@ -270,8 +337,9 @@ export default function DetalleOferta() {
 
       {acuerdo && oferta.estado === 'Aceptada' && (
         <p className="hu4-acuerdo-notificacion">
-          Esta oferta generó el acuerdo <a href={`/acuerdos/${acuerdo.id}`}>{acuerdo.id.slice(0, 8)}</a>.
-          {' '}Puedes consultar su estado desde aquí.
+          Esta oferta generó el acuerdo{' '}
+          <a href={`/acuerdos/${acuerdo.id}`}>{`ACU-${String(acuerdo.id).padStart(4, '0')}`}</a>. Puedes
+          consultar su estado desde aquí.
         </p>
       )}
 
@@ -282,8 +350,15 @@ export default function DetalleOferta() {
           modo="respuesta"
           accion={modal}
           cerrar={() => setModal('')}
-          completar={() => {
+          completar={async () => {
+            const datosActualizados = await recargar();
             setModal('');
+            if (!datosActualizados) {
+              setMensaje(
+                'La respuesta se guardó, pero no se pudo actualizar la información.',
+              );
+              return;
+            }
             if (modal === 'aceptar') setMostrarAcuerdo(true);
             else setMensaje('La respuesta quedó guardada.');
           }}

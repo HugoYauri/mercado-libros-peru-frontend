@@ -3,18 +3,37 @@
 Avance de frontend en React y Vite con HU1 a HU7: cuenta, publicaciones, catálogo,
 ofertas, acuerdos, reputación y moderación. La carpeta original no se modifica.
 
-## Ejecutar en la misma terminal de VS Code
+## Ejecutar
 
-Abre la carpeta `mercadolibros-V2` en VS Code. En su terminal integrada:
+Primero inicia PostgreSQL y la API desde la carpeta del backend:
 
 ```powershell
-npm install 
-npm run dev o npm.cmd run dev
+cd ..\mercado-libros-peru-backend-main
+Copy-Item .env.example .env
 ```
 
-Si ya tienes las dependencias, solo ejecuta `npm run dev`.
-Abre `http://localhost:5173/`. Si otro proyecto ocupa ese puerto, detén su servidor
-con Ctrl+C en su propia terminal antes de iniciar esta versión.
+En `.env`, configura `DATABASE_URL` con las credenciales de `docker-compose.yml`
+(`postgres:postgres` en la configuración local de ejemplo). Luego ejecuta:
+
+```powershell
+docker compose up -d
+npm install
+npm run db:generate
+npm run db:deploy
+npm run db:seed
+npm start
+```
+
+En otra terminal, inicia el frontend desde `mercado-libros-peru-frontend`:
+
+```powershell
+npm install
+npm run dev
+```
+
+Abre `http://localhost:5173/`. El seed crea las cuentas, avisos del catálogo,
+ofertas pendientes y aceptadas, acuerdos, calificaciones y un reporte de ejemplo.
+Se puede ejecutar de nuevo sin duplicar esos registros.
 
 ## Cuentas de prueba
 
@@ -28,10 +47,9 @@ También se conserva la cuenta de ejemplo `demo@aloe.ulima.edu.pe`, clave
 `Demo2026!`, propietaria de una publicación del proyecto original.
 
 Son credenciales ficticias para esta demostración local. No uses contraseñas ni
-datos personales reales. La autenticación comprueba la contraseña guardada, pero
-no es un sistema de seguridad de producción: los datos y claves de demostración
-están en el navegador. La recuperación genera un enlace temporal local y NO
-envía correos. No hay backend, pagos ni sincronización entre dispositivos.
+datos personales reales. La autenticación y los datos de publicaciones y
+negociaciones se manejan con la API local y PostgreSQL. La recuperación aún no
+envía correos.
 
 ## Qué probar
 
@@ -49,10 +67,9 @@ envía correos. No hay backend, pagos ni sincronización entre dispositivos.
 10. Para ver los estados vacíos, filtra por un estado sin datos o registra una
     nueva cuenta de prueba. En el catálogo busca un texto que no exista.
 
-Los datos se generan una sola vez: no se duplican ni se reinician al recargar.
-Usa siempre el mismo navegador y dirección: localhost y 127.0.0.1 mantienen
-almacenamientos diferentes. Puedes alternar cuentas cerrando sesión; cada pestaña
-mantiene su sesión y comparte los datos locales del mismo origen.
+Los datos de ejemplo permanecen en PostgreSQL al recargar. La sesión del navegador
+se conserva en la pestaña hasta cerrar sesión o cerrar la pestaña; el token de la
+API vence a las 8 horas.
 
 ## Organización
 
@@ -92,11 +109,11 @@ Un despliegue futuro necesita redirigir rutas desconocidas a esa entrada de Reac
 
 ## Persistencia y límites
 
-Avisos, usuarios, favoritos por cuenta, ofertas, acuerdos, reportes y calificaciones
-se guardan en localStorage. Fotos en IndexedDB; sesión y recuperación en sessionStorage.
-La eliminación de avisos es lógica para conservar el historial. La moderación
-cierra ofertas y cancela acuerdos activos relacionados; no borra entregas cerradas.
-Desbloquear una cuenta no vuelve a publicar automáticamente sus avisos pausados.
+Usuarios, avisos, ofertas, acuerdos, reportes y calificaciones se guardan en
+PostgreSQL. El JWT de la sesión se conserva en `sessionStorage`. La eliminación de
+avisos es lógica para conservar el historial. La moderación cierra ofertas y cancela
+acuerdos activos relacionados; no borra entregas cerradas. Desbloquear una cuenta no
+vuelve a publicar automáticamente sus avisos pausados.
 
 Las métricas de ventas cuentan acuerdos cerrados y su monto acordado; un aviso
 antiguo marcado vendido sin acuerdo no incrementa esas métricas.

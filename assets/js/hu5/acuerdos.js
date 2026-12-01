@@ -1,12 +1,11 @@
 import { apiFetch } from '../compartido/api.js';
-import { usuarioActivo } from '../compartido/sesion.js';
+import { obtenerCatalogos } from '../compartido/storage.js';
 
-export const puntosCampus = [
-  'Biblioteca, ingreso principal',
-  'Pabellón W, primer piso',
-  'Cafetería central',
-  'Ingreso principal del campus',
-];
+// Puntos de encuentro desde la base de datos (GET /api/catalogos)
+export async function obtenerPuntosEncuentro() {
+  const catalogos = await obtenerCatalogos();
+  return catalogos.puntosEncuentro || [];
+}
 
 // Obtener acuerdos desde el backend
 export async function leerAcuerdos() {
@@ -20,7 +19,8 @@ export async function actualizarAcuerdo(id, accion, campos = {}) {
     body: JSON.stringify({
       accion,
       punto: campos.punto,
-      fecha: campos.fecha,
+      // Se envía en ISO para que el servidor (Render, en UTC) guarde la hora correcta de Lima
+      fecha: campos.fecha ? new Date(campos.fecha).toISOString() : undefined,
       motivo: campos.motivo,
     }),
   });

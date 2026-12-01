@@ -1,14 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { avisos } from '../../assets/js/compartido/storage.js';
-import { perfilPublico, usuarioActivo } from '../../assets/js/compartido/sesion.js';
-import { reputacion } from '../../assets/js/hu6/reputacion.js';
-import Marco, { fechaLegible, useNegociaciones } from '../compartido/Marco.jsx';
+import {
+  avisos,
+  cargarAvisos,
+  cargarPerfilVendedor,
+} from '../../assets/js/compartido/storage.js';
+import { perfilPublico } from '../../assets/js/compartido/sesion.js';
+import Marco from '../compartido/Marco.jsx';
 import TarjetaAviso from '../compartido/TarjetaAviso.jsx';
-import BotonReporte from '../compartido/BotonReporte.jsx';
 import '../../assets/css/catalogo.css';
 
 function fechaReciente(fecha) {
+  if (!fecha) return 0;
+  if (fecha.includes('/')) {
+    const [dia, mes, anio] = fecha.split('/');
+    return new Date(Number(anio), Number(mes) - 1, Number(dia)).getTime();
+  }
   const resultado = new Date(fecha).getTime();
   return Number.isNaN(resultado) ? 0 : resultado;
 }
@@ -16,42 +23,87 @@ function fechaReciente(fecha) {
 export default function PerfilVendedor() {
   const [parametros] = useSearchParams();
   const correo = parametros.get('correo') || 'rosa.quispe@aloe.ulima.edu.pe';
-  const usuario = perfilPublico(correo);
+  const [vendedor, setVendedor] = useState(() => perfilPublico(correo));
+  const [acuerdosCerrados, setAcuerdosCerrados] = useState(0);
+  const [cargando, setCargando] = useState(true);
+  const [noDisponible, setNoDisponible] = useState(false);
   const [filtro, setFiltro] = useState('Todos');
-  const { acuerdos } = useNegociaciones();
+  const [productosCargados, setProductosCargados] = useState(avisos);
+  const [errorCarga, setErrorCarga] = useState('');
 
-  if (!usuario || usuario.bloqueado)
+  useEffect(() => {
+    let vigente = true;
+    async function cargar() {
+      setCargando(true);
+      setNoDisponible(false);
+      setErrorCarga('');
+      try {
+        const [datosPerfil, productos] = await Promise.all([
+          cargarPerfilVendedor(correo),
+          cargarAvisos({ vendedor: correo, limite: 100 }),
+        ]);
+        if (!vigente) return;
+        setVendedor(datosPerfil.vendedor);
+        setAcuerdosCerrados(datosPerfil.acuerdosCerrados);
+        setProductosCargados(productos);
+      } catch (problema) {
+        if (!vigente) return;
+        if (problema.status === 404) {
+          setNoDisponible(true);
+        } else {
+          setErrorCarga(problema.message);
+        }
+      } finally {
+        if (vigente) setCargando(false);
+      }
+    }
+    cargar();
+    return () => {
+      vigente = false;
+    };
+  }, [correo]);
+
+  if (cargando) {
+    return (
+      <Marco
+        catalogo
+        titulo="Cargando perfil…"
+      >
+        <p role="status">Cargando información del vendedor…</p>
+      </Marco>
+    );
+  }
+
+  if (noDisponible || !vendedor || vendedor.bloqueado) {
     return (
       <Marco
         catalogo
         titulo="Perfil no disponible"
         descripcion="Este perfil no está disponible para consulta."
       >
-        <a href="/catalogo" className="hu3-boton">Volver al catálogo</a>
+        <a
+          href="/catalogo"
+          className="hu3-boton"
+        >
+          Volver al catálogo
+        </a>
       </Marco>
     );
+  }
 
-  const { recibidas, promedio } = reputacion(correo);
-  const productos = avisos()
+  const productos = productosCargados
     .filter(
-      (aviso) => aviso.owner === correo && ['Publicado', 'Vendido'].includes(aviso.status),
+      (aviso) =>
+        aviso.owner === correo && ['Publicado', 'Vendido'].includes(aviso.status),
     )
     .sort((a, b) => fechaReciente(b.published) - fechaReciente(a.published));
   const activos = productos.filter((aviso) => aviso.status === 'Publicado');
   const vendidos = productos.filter((aviso) => aviso.status === 'Vendido');
-  const acuerdosCerrados = acuerdos.filter(
-    (acuerdo) =>
-      acuerdo.estado === 'Cerrado' &&
-      (acuerdo.comprador === correo || acuerdo.vendedor === correo),
-  ).length;
   const visibles =
     filtro === 'Activos' ? activos : filtro === 'Vendidos' ? vendidos : productos;
-  const ultimasResenas = [...recibidas]
-    .sort((a, b) => fechaReciente(b.fecha) - fechaReciente(a.fecha))
-    .slice(0, 3);
-  const esPerfilPropio = usuarioActivo()?.correo === correo;
-  const nombre = `${usuario.nombres} ${usuario.apellidos}`;
-  const inicial = `${usuario.nombres?.[0] || ''}${usuario.apellidos?.[0] || ''}`.toUpperCase();
+  const nombre = `${vendedor.nombres} ${vendedor.apellidos}`;
+  const inicial =
+    `${vendedor.nombres?.[0] || ''}${vendedor.apellidos?.[0] || ''}`.toUpperCase();
 
   return (
     <Marco
@@ -67,20 +119,18 @@ export default function PerfilVendedor() {
     >
       <section className="hu3-perfil-cabecera">
         <div className="hu3-perfil-identidad">
-          <span className="hu3-perfil-avatar" aria-hidden="true">{inicial}</span>
+          <span
+            className="hu3-perfil-avatar"
+            aria-hidden="true"
+          >
+            {inicial}
+          </span>
           <div>
-            <h1>
-              {nombre}
-              {promedio >= 4.5 && recibidas.length >= 3 && (
-                <span className="hu3-insignia-confiable">Vendedor confiable</span>
-              )}
-            </h1>
-            <p>{usuario.carrera} · {usuario.ciclo} ciclo</p>
+            <h1>{nombre}</h1>
+            <p>
+              {vendedor.carrera} · {vendedor.ciclo} ciclo
+            </p>
             <p>Estudiante de la comunidad ULima</p>
-            <div className="hu3-reputacion">
-              {recibidas.length ? `${promedio.toFixed(1)} ★★★★★` : 'Sin calificaciones todavía'}{' '}
-              <small>({recibidas.length} calificaciones recibidas)</small>
-            </div>
           </div>
         </div>
         <div className="hu3-estadisticas-perfil">
@@ -92,21 +142,16 @@ export default function PerfilVendedor() {
             <strong>{activos.length}</strong>
             <span>avisos activos</span>
           </div>
-          {!esPerfilPropio && (
-            <div className="hu3-perfil-reporte">
-              <BotonReporte
-                tipo="Usuario"
-                objetivo={correo}
-              />
-            </div>
-          )}
         </div>
       </section>
 
       <section className="hu3-seccion">
         <div className="hu3-seccion-cabecera">
           <h2>Avisos publicados</h2>
-          <div className="hu3-pestanas" aria-label="Filtrar avisos del vendedor">
+          <div
+            className="hu3-pestanas"
+            aria-label="Filtrar avisos del vendedor"
+          >
             {[
               ['Todos', productos.length],
               ['Activos', activos.length],
@@ -140,35 +185,13 @@ export default function PerfilVendedor() {
             <p>Las publicaciones del vendedor aparecerán aquí.</p>
           </div>
         )}
-      </section>
-
-      <section className="hu3-seccion">
-        <div className="hu3-seccion-cabecera">
-          <h2>Últimas calificaciones recibidas</h2>
-        </div>
-        {ultimasResenas.length ? (
-          <div className="hu3-resenas-grid">
-            {ultimasResenas.map((resena) => (
-              <article
-                className="hu3-resena"
-                key={resena.id}
-              >
-                <div>
-                  <p className="hu3-resena-estrellas" aria-label={`${resena.puntaje} de 5 estrellas`}>
-                    {'★'.repeat(resena.puntaje)}
-                  </p>
-                  <p>{resena.comentario || 'Sin comentario adicional.'}</p>
-                  <small>
-                    {perfilPublico(resena.autor)?.nombres || 'Estudiante'} ·{' '}
-                    {perfilPublico(resena.autor)?.carrera || 'ULima'}
-                  </small>
-                </div>
-                <time dateTime={resena.fecha}>{fechaLegible(resena.fecha)}</time>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <p className="hu3-resenas-vacias">Este vendedor aún no recibió calificaciones.</p>
+        {errorCarga && (
+          <p
+            className="hu3-mensaje-error"
+            role="alert"
+          >
+            No se pudieron cargar las publicaciones: {errorCarga}
+          </p>
         )}
       </section>
     </Marco>

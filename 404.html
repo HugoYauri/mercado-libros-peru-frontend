@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Tablón ULima</title>
+    <script>
+      (function () {
+        var base = '/mercado-libros-peru-frontend';
+        var path = window.location.pathname;
+        var interna = path.indexOf(base) === 0 ? path.slice(base.length) || '/' : path;
+        var destino = interna + window.location.search + window.location.hash;
+        window.location.replace(base + '/?__ruta=' + encodeURIComponent(destino));
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

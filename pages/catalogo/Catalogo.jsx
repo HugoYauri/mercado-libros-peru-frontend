@@ -1,3 +1,4 @@
+import { sinTildes } from '../../assets/js/compartido/constantes.js';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -139,10 +140,10 @@ export default function Catalogo() {
 
   const resultados = publicaciones
     .filter((aviso) => {
-      const texto = `${aviso.title} ${aviso.description} ${aviso.course}`.toLowerCase();
+      const texto = sinTildes(`${aviso.title} ${aviso.description} ${aviso.course}`);
       return (
         !precioInvalido &&
-        texto.includes(busqueda.toLowerCase().trim()) &&
+        texto.includes(sinTildes(busqueda.trim())) &&
         (!categoriasActivas.length || categoriasActivas.includes(aviso.category)) &&
         (!curso || aviso.course === curso) &&
         (!condicionesActivas.length || condicionesActivas.includes(aviso.condition)) &&

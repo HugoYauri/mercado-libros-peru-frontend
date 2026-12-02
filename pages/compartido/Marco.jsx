@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import {
   cerrarSesion,
   suscribirSesion,
@@ -117,7 +117,6 @@ export default function Marco({
   busquedaLocal,
 }) {
   const ubicacion = useLocation();
-  const navigate = useNavigate();
   const [usuario, setUsuario] = useState(usuarioActivo);
 
   useEffect(() => {
@@ -155,9 +154,11 @@ export default function Marco({
         ['/mi-cuenta', 'Mi cuenta'],
       ];
 
+  // Recarga la app en su página de inicio (respeta la ruta base de GitHub Pages).
+  // Con navigate('/') la ruta privada alcanzaba a redirigir a /ingresar antes.
   function salir() {
     cerrarSesion();
-    navigate('/');
+    window.location.assign(import.meta.env.BASE_URL);
   }
 
   return (

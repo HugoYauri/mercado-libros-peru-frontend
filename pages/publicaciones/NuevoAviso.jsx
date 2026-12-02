@@ -1,3 +1,4 @@
+import { fotosReales } from '../../assets/js/compartido/constantes.js';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -90,7 +91,7 @@ export default function NuevoAviso({ soloFotos = false, panelFotografias }) {
       if(!vigente)return;
       setCategorias(cat.categorias);setCondiciones(cat.condiciones);
       const a=propios.find(x=>String(x.id)===id);
-      setExistente(a||null);setArchivos(a?.fotos||[]);
+      setExistente(a||null);setArchivos(fotosReales(a?.fotos));
       setVista({title:a?.title||'',price:a?.price||'',course:a?.course||'',condition:a?.condition||cat.condiciones[0],acceptsOffers:a?.acceptsOffers!==false});
     }).catch(e=>{if(vigente){setErrorCarga(true);setErrores([e.message]);}}).finally(()=>{if(vigente)setCargando(false)});
     return ()=>{vigente=false};

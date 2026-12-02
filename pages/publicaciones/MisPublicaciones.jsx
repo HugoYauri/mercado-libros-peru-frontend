@@ -1,3 +1,4 @@
+import { portadaAviso } from '../../assets/js/compartido/constantes.js';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { avisos, misAvisos, duplicarAviso } from '../../assets/js/compartido/storage.js';
@@ -44,7 +45,7 @@ function fechaPublicacion(aviso) {
 }
 
 function FilaPublicacion({ aviso, ofertas, seleccionar, duplicar }) {
-  const foto = aviso.fotos?.[0] || (aviso.imagen === '/imagenes/libro.svg' ? '' : aviso.imagen);
+  const foto = portadaAviso(aviso);
   const editable = !estadosNoEditables.includes(aviso.status);
   const pendientes = contarOfertas(ofertas, 'Pendiente');
   const aceptadas = contarOfertas(ofertas, 'Aceptada');

@@ -11,9 +11,9 @@ export default function PaginaNoEncontrada() {
     <MarcoCuenta clase="hu1-estado-pagina">
       <section>
         <p className="hu1-numero-404">404</p>
-        <h1>Este aviso ya no está en el tablón</h1>
+        <h1>Esta página no está en el tablón</h1>
         <p className="hu1-intro">
-          Puede que el vendedor lo haya retirado o que el enlace esté mal escrito. Busca
+          Puede que el enlace esté mal escrito o que el aviso haya sido retirado. Busca
           algo parecido en el catálogo.
         </p>
         <div className="hu1-acciones">

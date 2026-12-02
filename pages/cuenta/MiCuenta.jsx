@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   usuarioActivo,
   guardarUsuario,
@@ -26,7 +25,6 @@ export default function MiCuenta() {
   });
   const [guardandoPunto, setGuardandoPunto] = useState('');
   const { carreras, puntosEncuentro: puntos } = useCatalogoCuenta();
-  const navigate = useNavigate();
   const correo = usuario?.correo;
 
   useEffect(() => {
@@ -154,9 +152,11 @@ export default function MiCuenta() {
 
   // Igual que el botón "Salir" del encabezado: recarga la app en "/" para que
   // no quede en memoria ningún dato de la cuenta que cerró sesión.
+  // Recarga la app en su página de inicio (respeta la ruta base de GitHub Pages).
+  // Con navigate('/') la ruta privada alcanzaba a redirigir a /ingresar antes.
   function salir() {
     cerrarSesion();
-    navigate('/');
+    window.location.assign(import.meta.env.BASE_URL);
   }
 
   return (

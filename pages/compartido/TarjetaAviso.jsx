@@ -1,7 +1,8 @@
 import { dinero } from './Marco.jsx';
+import { portadaAviso } from '../../assets/js/compartido/constantes.js';
 
 export default function TarjetaAviso({ aviso, children, variant = '' }) {
-  const foto = aviso.fotos?.[0] || (aviso.imagen === '/imagenes/libro.svg' ? '' : aviso.imagen);
+  const foto = portadaAviso(aviso);
   return (
     <article className={`tarjeta-aviso ${variant === 'hu3' ? 'hu3-tarjeta-aviso' : ''}`}>
       <a

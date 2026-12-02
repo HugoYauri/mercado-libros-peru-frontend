@@ -524,6 +524,17 @@
 .hu1-foto-campus {
   height: 360px;
 }
+/* Fotografías reales en lugar de los recuadros de ejemplo del mockup */
+.hu1-foto-real {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--hu1-suave);
+}
+.hu1-hero-foto.hu1-foto-real {
+  height: 340px;
+}
 .hu1-testimonio blockquote {
   font-size: 24px;
   line-height: 1.5;
@@ -708,12 +719,15 @@
   border-color: var(--hu1-primario);
 }
 .hu1-categorias span {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 40px;
   height: 40px;
   background: var(--hu1-suave);
   border-radius: 8px;
   margin: 0 auto 12px;
+  font-size: 22px;
 }
 .hu1-recientes {
   margin-top: 20px;
@@ -737,17 +751,26 @@
   display: flex;
   height: 100%;
 }
-.hu1-avisos .portada-aviso {
-  width: 33.333%;
-  height: auto;
-  min-height: 110px;
+/* TarjetaAviso envuelve la portada en un <div>: ese contenedor es la columna de la imagen */
+.hu1-avisos .tarjeta-aviso > a > div:first-child {
+  display: flex;
+  width: 36%;
   flex-shrink: 0;
+}
+.hu1-avisos .portada-aviso {
+  width: 100%;
+  height: 100%;
+  min-height: 120px;
+  object-fit: cover;
   background: repeating-linear-gradient(45deg, #eadfd7 0 12px, #f7eee8 12px 24px);
 }
 .hu1-avisos .tarjeta-aviso .p-5 {
+  flex: 1;
+  min-width: 0;
   padding: 12px;
   display: flex;
   flex-direction: column;
+  overflow-wrap: anywhere;
 }
 .hu1-avisos .tarjeta-aviso h2 {
   font-size: 16px;
@@ -1121,8 +1144,10 @@
   .hu1-hero-interior {
     grid-template-columns: 1fr;
   }
-  .hu1-hero-foto {
+  .hu1-hero-foto,
+  .hu1-hero-foto.hu1-foto-real {
     min-height: 240px;
+    height: 240px;
   }
   .hu1-app .neg-barra {
     flex-wrap: wrap;

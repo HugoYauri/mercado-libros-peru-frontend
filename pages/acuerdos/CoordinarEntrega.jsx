@@ -201,21 +201,6 @@ export default function CoordinarEntrega({
                 />
               </label>
             </details>
-            <label className="hu5-campo">
-              <span className="hu5-etiqueta">Mensaje (opcional)</span>
-              <textarea
-                rows={3}
-                disabled
-                placeholder="Próximamente podrás añadir un mensaje a tu propuesta."
-                aria-describedby="hu5-mensaje-pendiente"
-              />
-              <span
-                id="hu5-mensaje-pendiente"
-                className="hu5-ayuda"
-              >
-                Disponible próximamente.
-              </span>
-            </label>
             <button
               className="hu5-boton hu5-boton-borde"
               disabled={guardando}

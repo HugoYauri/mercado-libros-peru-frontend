@@ -1,3 +1,4 @@
+import { FOTO_GENERICA, fotosReales } from '../../assets/js/compartido/constantes.js';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -45,7 +46,7 @@ export default function DetalleAviso() {
   const [errorCarga, setErrorCarga] = useState('');
   const usuario = usuarioActivo();
   const { ofertas, recargar } = useNegociaciones();
-  const fotos = aviso?.fotos || [];
+  const fotos = fotosReales(aviso?.fotos);
   const [principal, setPrincipal] = useState(0);
   const [guardado, setGuardado] = useState(() => esFavorito(id));
   const [acuerdosCerrados, setAcuerdosCerrados] = useState(0);
@@ -164,7 +165,7 @@ export default function DetalleAviso() {
   }
 
   const fotoAlternativa =
-    aviso.imagen && aviso.imagen !== '/imagenes/libro.svg' ? aviso.imagen : '';
+    aviso.imagen && aviso.imagen !== FOTO_GENERICA ? aviso.imagen : '';
   const tieneFotos = fotos.length > 0 || Boolean(fotoAlternativa);
   const fotoActual = fotos[principal] || fotoAlternativa;
   const nombreVendedor = vendedor

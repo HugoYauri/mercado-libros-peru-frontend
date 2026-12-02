@@ -73,14 +73,6 @@ export default function ModalesPublicacion({
               {etiqueta}
             </label>
           ))}
-          <label className="hu2-opcion-pendiente">
-            <input
-              type="radio"
-              name="nuevo-estado"
-              disabled
-            />
-            Marcar como vendido <small>Próximamente</small>
-          </label>
         </fieldset>
       )}
       {mostrarAvisoOfertas && (

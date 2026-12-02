@@ -1,3 +1,4 @@
+import { FOTO_GENERICA } from '../../assets/js/compartido/constantes.js';
 import { useEffect, useState } from 'react';
 import { listarFotos } from '../../assets/js/compartido/storage.js';
 import { perfilPublico } from '../../assets/js/compartido/sesion.js';
@@ -56,9 +57,9 @@ export function EstadoAcuerdo({ acuerdo, correo, detallado = false }) {
 }
 
 export function FotoAcuerdo({ aviso, titulo }) {
-  const [foto, setFoto] = useState(aviso?.imagen || '');
+  const imagen = aviso?.imagen && aviso.imagen !== FOTO_GENERICA ? aviso.imagen : '';
+  const [foto, setFoto] = useState(imagen);
   const id = aviso?.id;
-  const imagen = aviso?.imagen || '';
 
   useEffect(() => {
     let vigente = true;
@@ -89,7 +90,7 @@ export function FotoAcuerdo({ aviso, titulo }) {
       alt={titulo}
       onError={(evento) => {
         evento.currentTarget.onerror = null; // evita que se repita sin fin
-        setFoto('/imagenes/libro.svg');
+        setFoto('');
       }}
     />
   ) : (

@@ -377,7 +377,14 @@
   height: 42px;
   flex: 0 0 auto;
   border-radius: 5px;
+  overflow: hidden;
   background: repeating-linear-gradient(45deg, #eee4dd 0 7px, #faf6f2 7px 14px);
+}
+.hu4-miniatura-aviso img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .hu4-grupo-titulo {

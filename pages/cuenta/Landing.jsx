@@ -8,6 +8,23 @@ import MarcoCuenta from './MarcoCuenta.jsx';
 import TarjetaAviso from '../compartido/TarjetaAviso.jsx';
 import { dinero } from '../compartido/Marco.jsx';
 
+// Ícono decorativo según el nombre de la categoría (las categorías vienen del API)
+const ICONOS_CATEGORIA = [
+  ['libro', '📚'],
+  ['calculadora', '🧮'],
+  ['dibujo', '📐'],
+  ['apunte', '📝'],
+  ['laptop', '💻'],
+  ['uniforme', '🥼'],
+  ['mandil', '🥼'],
+  ['laboratorio', '🧪'],
+];
+
+function iconoCategoria(nombre) {
+  const texto = nombre.toLowerCase();
+  return ICONOS_CATEGORIA.find(([clave]) => texto.includes(clave))?.[1] ?? '🏷️';
+}
+
 export default function Landing() {
   const [avisosIniciales, setAvisosIniciales] = useState(avisos);
   const [errorCarga, setErrorCarga] = useState('');
@@ -80,9 +97,11 @@ export default function Landing() {
               </div>
             </div>
           </div>
-          <div className="hu1-foto-ejemplo hu1-hero-foto">
-            fotografía · estudiantes intercambiando libros
-          </div>
+          <img
+            className="hu1-foto-real hu1-hero-foto"
+            src="https://img.magnific.com/foto-gratis/mujer-adulta-nina-biblioteca_23-2148464416.jpg?semt=ais_hybrid&w=740&q=80"
+            alt="Estudiantes con libros en una biblioteca"
+          />
         </div>
       </section>
       <div className="hu1-inicio-interior">
@@ -99,7 +118,7 @@ export default function Landing() {
                 key={categoria}
                 href={'/catalogo?categoria=' + encodeURIComponent(categoria)}
               >
-                <span aria-hidden="true" />
+                <span aria-hidden="true">{iconoCategoria(categoria)}</span>
                 {categoria}
               </a>
             ))}

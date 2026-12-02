@@ -35,11 +35,13 @@ export default function IniciarSesion() {
       <div className="hu1-login">
         <section
           className="hu1-testimonio"
-          aria-label="Testimonio del mockup"
+          aria-label="Testimonio"
         >
-          <div className="hu1-foto-ejemplo hu1-foto-campus">
-            fotografía · patio del campus
-          </div>
+          <img
+            className="hu1-foto-real hu1-foto-campus"
+            src="https://www.sasaki.com/wp-content/uploads/2023/06/76389_03U_N199_website-1800x1200.jpg"
+            alt="Estudiantes en el patio de un campus universitario"
+          />
           <blockquote>
             «Vendí mis libros de Cálculo en tres días y compré los de Física del ciclo
             siguiente.»

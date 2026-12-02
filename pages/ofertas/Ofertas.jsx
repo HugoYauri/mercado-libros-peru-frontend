@@ -1,3 +1,4 @@
+import { portadaAviso } from '../../assets/js/compartido/constantes.js';
 import { useState } from 'react';
 import { usuarioActivo, perfilPublico } from '../../assets/js/compartido/sesion.js';
 import { obtenerAviso } from '../../assets/js/compartido/storage.js';
@@ -297,7 +298,14 @@ export default function Ofertas() {
                   <div
                     className="hu4-miniatura-aviso"
                     aria-hidden="true"
-                  />
+                  >
+                    {portadaAviso(aviso) && (
+                      <img
+                        src={portadaAviso(aviso)}
+                        alt=""
+                      />
+                    )}
+                  </div>
                   <div className="hu4-grupo-titulo">
                     <h2>{ofertasDelAviso[0].titulo}</h2>
                     <p>
